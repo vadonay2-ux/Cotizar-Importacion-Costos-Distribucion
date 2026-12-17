@@ -1,0 +1,2402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cotizador de Importación y Costos de Distribución</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+
+      --imp-primary: #0f4c81;
+      --imp-primary-hover: #0b3961;
+      --imp-accent: #1d4ed8;
+      --imp-soft-bg: #eff6ff;
+      --imp-soft-border: #93c5fd;
+      --imp-head-bg: #dbeafe;
+
+      --dist-primary: #047857;
+      --dist-primary-hover: #065f46;
+      --dist-accent: #059669;
+      --dist-soft-bg: #ecfdf5;
+      --dist-soft-border: #6ee7b7;
+      --dist-head-bg: #d1fae5;
+
+      --excel: #15803d;
+      --excel-hover: #166534;
+      --border: #e2e8f0;
+      --warn-bg: #fefce8;
+      --warn-border: #fde047;
+      --danger: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      overflow-x: auto;
+      overflow-y: auto;
+    }
+
+    header {
+      width: 100%;
+      background: linear-gradient(120deg, #0f4c81 0%, #1d4ed8 58%, #047857 100%);
+      color: #fff;
+      padding: 1.1rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.9rem;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+    }
+
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      min-width: 0;
+      flex: 1 1 320px;
+    }
+
+    .brand-art {
+      width: 82px;
+      height: 54px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 10px;
+      padding: 4px;
+    }
+
+    header h1 { margin: 0; font-size: clamp(1.08rem, 1.8vw, 1.35rem); }
+    header p { margin: 0.2rem 0 0; font-size: clamp(0.8rem, 1.2vw, 0.9rem); opacity: 0.94; }
+
+    .filter-bar {
+      width: 100%;
+      padding: 0.65rem 1.25rem;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .filter-label {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .tab-btn {
+      border: 2px solid transparent;
+      border-radius: 8px;
+      padding: 0.48rem 0.9rem;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    .tab-imp.active {
+      background: var(--imp-primary);
+      color: #ffffff;
+      border-color: var(--imp-accent);
+    }
+
+    .tab-dist.active {
+      background: var(--dist-primary);
+      color: #ffffff;
+      border-color: var(--dist-accent);
+    }
+
+    .tab-all.active {
+      background: #1e293b;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    .container {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 1rem 1.15rem 3rem;
+    }
+
+    .view-group {
+      display: grid;
+      gap: 1.15rem;
+      width: 100%;
+    }
+
+    .card {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.2rem;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      min-width: 0;
+    }
+
+    .cubicaje-section {
+      padding: 1.15rem 1.25rem;
+      box-shadow: 0 6px 18px rgba(15, 76, 129, 0.07);
+    }
+
+    .card-imp {
+      background: linear-gradient(180deg, #f8fbff 0%, #ffffff 28%);
+      border: 1.5px solid var(--imp-soft-border);
+      border-top: 4px solid var(--imp-primary);
+    }
+
+    .card-imp .card-head { border-bottom: 1px solid #bfdbfe; }
+    .card-imp .card-head h2 { color: var(--imp-primary); }
+    .card-imp th {
+      background: var(--imp-head-bg);
+      color: #1e3a8a;
+      border-color: #bfdbfe;
+    }
+
+    .card-dist {
+      background: linear-gradient(180deg, #f5fdf9 0%, #ffffff 28%);
+      border: 1.5px solid var(--dist-soft-border);
+      border-top: 4px solid var(--dist-primary);
+    }
+
+    .card-dist .card-head { border-bottom: 1px solid #a7f3d0; }
+    .card-dist .card-head h2 { color: var(--dist-primary); }
+    .card-dist th {
+      background: var(--dist-head-bg);
+      color: #064e3b;
+      border-color: #a7f3d0;
+    }
+
+    .card-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-bottom: 0.5rem;
+      margin-bottom: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: clamp(0.98rem, 1.4vw, 1.08rem);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .sec-art {
+      width: 48px;
+      height: 34px;
+      flex-shrink: 0;
+    }
+
+    .grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.75rem 0.9rem;
+      align-items: start;
+    }
+
+    .origen-ubicacion-box {
+      background: #ffffff;
+      border: 1px solid #a7f3d0;
+      border-radius: 10px;
+      padding: 0.8rem 0.9rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .origen-ubicacion-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--dist-primary);
+      margin-bottom: 0.6rem;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      gap: 0.22rem;
+      min-width: 0;
+      width: 100%;
+    }
+
+    input, select {
+      padding: 0.42rem 0.58rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      color: var(--text);
+      background: #fff;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .card-imp input:focus, .card-imp select:focus {
+      outline: none;
+      border-color: var(--imp-accent);
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14);
+    }
+
+    .card-dist input:focus, .card-dist select:focus {
+      outline: none;
+      border-color: var(--dist-accent);
+      box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.16);
+    }
+
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--imp-primary);
+      flex-shrink: 0;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding-top: 1.25rem;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--text);
+      min-width: 0;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 7px;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-sm {
+      padding: 0.34rem 0.62rem;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
+
+    .btn-imp { background: var(--imp-primary); color: #fff; }
+    .btn-imp:hover { background: var(--imp-primary-hover); }
+
+    .btn-dist { background: var(--dist-primary); color: #fff; }
+    .btn-dist:hover { background: var(--dist-primary-hover); }
+
+    .btn-map { background: #0284c7; color: #fff; text-decoration: none; display: inline-block; }
+    .btn-map:hover { background: #0369a1; }
+
+    .btn-excel { background: var(--excel); color: #fff; }
+    .btn-excel:hover { background: var(--excel-hover); }
+
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+      padding: 0.32rem 0.62rem;
+      font-size: 0.78rem;
+    }
+
+    .actions {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.8rem;
+    }
+
+    header .actions, .card-head .actions {
+      width: auto;
+      margin-top: 0;
+    }
+
+    .items-vertical-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.85rem;
+      margin-top: 0.15rem;
+    }
+
+    .item-vertical-card {
+      background: #ffffff;
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid var(--imp-accent);
+      border-radius: 10px;
+      padding: 0.8rem 0.95rem;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      min-width: 0;
+    }
+
+    .item-vertical-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.42rem;
+      margin-bottom: 0.6rem;
+      border-bottom: 1px solid #e2e8f0;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--imp-primary);
+    }
+
+    .item-vertical-rows {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.55rem 0.75rem;
+      align-items: start;
+    }
+
+    .v-field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      font-size: 0.78rem;
+      min-width: 0;
+    }
+
+    .v-field-label {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .v-field-row input,
+    .v-field-row select {
+      padding: 0.36rem 0.5rem;
+      font-size: 0.82rem;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: visible;
+      margin-top: 0.6rem;
+      padding-bottom: 0.45rem;
+      border-radius: 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      min-width: 1320px;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.42rem 0.48rem;
+      text-align: left;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    td input, td select {
+      width: 100%;
+      min-width: 82px;
+      padding: 0.34rem 0.45rem;
+      font-size: 0.81rem;
+    }
+
+    .destino-filter-cell {
+      display: flex;
+      gap: 0.35rem;
+      min-width: 285px;
+    }
+
+    .destino-filter-cell select.row-depto {
+      width: 125px;
+      min-width: 120px;
+      flex: 0 0 125px;
+    }
+
+    .destino-filter-cell select.row-ciudad {
+      flex: 1 1 auto;
+      min-width: 155px;
+    }
+
+    .action-cell-group {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      flex-wrap: nowrap;
+    }
+
+    .map-picker-panel {
+      display: none;
+      margin-top: 0.75rem;
+      background: #ffffff;
+      border: 1.5px solid #6ee7b7;
+      border-radius: 10px;
+      padding: 0.8rem 0.9rem;
+      box-shadow: 0 4px 14px rgba(4, 120, 87, 0.1);
+    }
+
+    .map-picker-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #064e3b;
+    }
+
+    #dist-leaflet-map {
+      width: 100%;
+      height: 290px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      z-index: 1;
+    }
+
+    .map-picker-hint {
+      font-size: 0.78rem;
+      color: #475569;
+      margin-top: 0.45rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: 5px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .badge-cajas { background: #dbeafe; color: #1e40af; }
+    .badge-pallet { background: #fef3c7; color: #92400e; }
+    .badge-granel { background: #dcfce7; color: #166534; }
+    .badge-no-estiba { background: #fee2e2; color: #991b1b; }
+    .badge-estiba { background: #dcfce7; color: #166534; }
+
+    .kpis {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .kpi-imp {
+      background: var(--imp-soft-bg);
+      border: 1px solid var(--imp-soft-border);
+      border-radius: 8px;
+      padding: 0.7rem;
+      min-width: 0;
+    }
+
+    .kpi-dist {
+      background: var(--dist-soft-bg);
+      border: 1px solid var(--dist-soft-border);
+      border-radius: 8px;
+      padding: 0.7rem;
+      min-width: 0;
+    }
+
+    .k-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kpi-imp .k-val {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--imp-primary);
+      margin-top: 0.2rem;
+    }
+
+    .kpi-dist .k-val {
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: var(--dist-primary);
+      margin-top: 0.2rem;
+    }
+
+    .k-sub {
+      font-size: 0.73rem;
+      color: #475569;
+      margin-top: 0.2rem;
+    }
+
+    .sugerencia-box {
+      width: 100%;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 8px;
+      padding: 0.7rem 0.9rem;
+      margin-bottom: 0.9rem;
+      font-size: 0.85rem;
+    }
+
+    .cubicaje-box {
+      width: 100%;
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+      margin-top: 0.8rem;
+      font-size: 0.82rem;
+      color: #1e3a8a;
+    }
+
+    .conversion-box {
+      width: 100%;
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      margin-top: 0.8rem;
+      font-size: 0.84rem;
+      color: #064e3b;
+    }
+
+    .doc-meta {
+      display: none;
+      margin-bottom: 0.75rem;
+      font-size: 0.9rem;
+    }
+
+    .status-map {
+      font-size: 0.79rem;
+      color: #0369a1;
+      font-weight: 600;
+      margin-top: 0.4rem;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 0.75rem 0.65rem 2.5rem;
+      }
+      .card, .cubicaje-section {
+        padding: 0.9rem 0.85rem;
+        border-radius: 10px;
+      }
+      .grid {
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 0.65rem;
+      }
+      .item-vertical-rows {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+      }
+      .check-row {
+        padding-top: 0.35rem;
+      }
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      .doc-meta { display: block; }
+      body { background: #fff; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+      #pantalla-importacion, #pantalla-distribucion { display: grid !important; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-header">
+      <svg class="brand-art" viewBox="0 0 130 84" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Barco, puerto y camiones">
+        <rect x="86" y="14" width="6" height="34" fill="#e0f2fe"/>
+        <path d="M80 18H116L108 24H80V18Z" fill="#7dd3fc"/>
+        <line x1="108" y1="24" x2="104" y2="42" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 2"/>
+        <rect x="84" y="48" width="38" height="8" rx="2" fill="#94a3b8" stroke="#ffffff" stroke-width="1.5"/>
+        <path d="M12 36H78L70 48H20L12 36Z" fill="#0284c7" stroke="#ffffff" stroke-width="1.8"/>
+        <rect x="24" y="25" width="14" height="11" rx="1.5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>
+        <rect x="40" y="25" width="14" height="11" rx="1.5" fill="#0ea5e9" stroke="#ffffff" stroke-width="1.5"/>
+        <rect x="56" y="28" width="10" height="8" rx="1.5" fill="#7dd3fc" stroke="#ffffff" stroke-width="1.5"/>
+        <path d="M6 58C16 54 26 62 36 58C46 54 56 62 66 58C76 54 84 62 92 58" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="14" y="64" width="24" height="11" rx="2" fill="#34d399" stroke="#ffffff" stroke-width="1.5"/>
+        <path d="M38 67H48L52 71V75H38V67Z" fill="#6ee7b7" stroke="#ffffff" stroke-width="1.5"/>
+        <circle cx="21" cy="77" r="3.5" fill="#0f172a" stroke="#ffffff" stroke-width="1.5"/>
+        <circle cx="45" cy="77" r="3.5" fill="#0f172a" stroke="#ffffff" stroke-width="1.5"/>
+      </svg>
+      <div>
+        <h1>Cotizador de Importación y Costos de Distribución</h1>
+        <p>Cubicaje, estiba, rutas con Maps, Incoterms y cálculo de costos</p>
+      </div>
+    </div>
+    <div class="actions no-print">
+      <button class="btn btn-excel" type="button" onclick="exportarExcel()">Exportar Excel (.xls)</button>
+      <button class="btn btn-secondary" type="button" onclick="exportarCSV()">Exportar CSV</button>
+      <button class="btn btn-secondary" type="button" onclick="window.print()">Exportar / Imprimir PDF</button>
+    </div>
+  </header>
+
+  <nav class="filter-bar no-print" aria-label="Selector de pantalla">
+    <span class="filter-label">Pantalla activa:</span>
+    <div class="filter-tabs">
+      <button id="tab-importacion" type="button" class="tab-btn tab-imp active" onclick="cambiarPantalla('importacion')">
+        Calcular importación
+      </button>
+      <button id="tab-distribucion" type="button" class="tab-btn tab-dist" onclick="cambiarPantalla('distribucion')">
+        Calcular distribución
+      </button>
+      <button id="tab-todas" type="button" class="tab-btn tab-all" onclick="cambiarPantalla('todas')">
+        Ver ambas
+      </button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="pantalla-importacion" class="view-group">
+      <!-- 1. Contexto de cotización y ruta -->
+      <section class="card card-imp">
+        <div class="card-head">
+          <h2>
+            <svg class="sec-art" viewBox="0 0 76 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Barco y puerto">
+              <rect x="54" y="8" width="4" height="28" fill="#0f4c81"/>
+              <path d="M48 11H72L66 16H48V11Z" fill="#2563eb"/>
+              <line x1="66" y1="16" x2="63" y2="29" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="2.5 2"/>
+              <rect x="52" y="34" width="20" height="5" rx="1.5" fill="#64748b"/>
+              <path d="M6 25H50L44 35H12L6 25Z" fill="#0f4c81"/>
+              <rect x="14" y="16" width="10" height="9" rx="1.5" fill="#3b82f6"/>
+              <rect x="26" y="16" width="10" height="9" rx="1.5" fill="#60a5fa"/>
+              <rect x="38" y="19" width="8" height="6" rx="1.5" fill="#93c5fd"/>
+              <path d="M4 41C12 38 20 44 28 41C36 38 44 44 52 41C60 38 66 44 72 41" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            1. Datos de factura, ruta e Incoterm
+          </h2>
+        </div>
+        <div class="grid">
+          <label>ID Cotización / Factura
+            <input id="id_cotizacion" type="text" value="FAC-001" />
+          </label>
+          <label>Cliente / Empresa
+            <input id="cliente_nombre" type="text" value="Cliente General" />
+          </label>
+          <label>RTN / Identificación
+            <input id="cliente_rtn" type="text" placeholder="Opcional" />
+          </label>
+          <label>Incoterm de compra
+            <select id="incoterm_compra" onchange="calcular()">
+              <option value="EXW">EXW (En fábrica)</option>
+              <option value="FCA">FCA (Franco transportista)</option>
+              <option value="FAS">FAS (Franco al costado del buque)</option>
+              <option value="FOB" selected>FOB (Franco a bordo)</option>
+              <option value="CFR">CFR (Costo y flete)</option>
+              <option value="CPT">CPT (Transporte pagado hasta)</option>
+              <option value="CIF">CIF (Costo, seguro y flete)</option>
+              <option value="CIP">CIP (Transporte y seguro pagados)</option>
+              <option value="DAP">DAP (Entregado en lugar)</option>
+              <option value="DPU">DPU (Entregado en lugar descargado)</option>
+              <option value="DDP">DDP (Entregado derechos pagados)</option>
+            </select>
+          </label>
+          <label>Punto de origen (ciudad / puerto)
+            <input id="imp_origen" type="text" value="Puerto Cortés, Honduras" oninput="programarKmImportacionAuto()" onchange="calcularKmImportacionAuto()" placeholder="Ej. Puerto Cortés, Honduras" />
+          </label>
+          <label>Punto de destino (ciudad / bodega)
+            <input id="imp_destino" type="text" value="Tegucigalpa, Honduras" oninput="programarKmImportacionAuto()" onchange="calcularKmImportacionAuto()" placeholder="Ej. Tegucigalpa, Honduras" />
+          </label>
+          <label>Distancia terrestre estimada (km)
+            <input id="imp_distancia_km" type="number" step="any" value="250" oninput="calcular()" />
+          </label>
+          <label>Vía de transporte
+            <select id="via" onchange="calcular()">
+              <option selected>MARITIMA</option>
+              <option>TERRESTRE</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions no-print">
+          <button class="btn btn-map btn-sm" type="button" onclick="abrirMapsImportacion()">Ver ruta en Google Maps</button>
+          <button class="btn btn-imp btn-sm" type="button" onclick="calcularKmImportacionAuto()">Calcular km auto (OSRM)</button>
+        </div>
+        <div id="imp-map-status" class="status-map"></div>
+      </section>
+
+      <!-- 2. Cubicaje por ítem -->
+      <section class="card card-imp cubicaje-section" id="cubicaje-importacion-card">
+        <div class="card-head">
+          <h2>
+            <svg class="sec-art" viewBox="0 0 76 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Calcular cubicaje">
+              <rect x="8" y="16" width="16" height="16" rx="2" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2"/>
+              <rect x="28" y="12" width="18" height="20" rx="2" fill="#93c5fd" stroke="#0f4c81" stroke-width="2"/>
+              <rect x="50" y="18" width="16" height="14" rx="2" fill="#60a5fa" stroke="#1e3a8a" stroke-width="2"/>
+              <rect x="4" y="34" width="68" height="4" rx="1.5" fill="#1e40af"/>
+              <path d="M6 42C16 39 26 45 36 42C46 39 56 45 70 42" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            2. Calcular cubicaje de mercancía
+          </h2>
+        </div>
+
+        <div id="items-vertical-container" class="items-vertical-list"></div>
+
+        <div class="cubicaje-box" id="imp-cubicaje-resumen"></div>
+        <div class="actions no-print">
+          <button class="btn btn-secondary" type="button" onclick="agregarItem({presentacion:'CAJAS', estibable:'SI', sku:'CAJA-01', descripcion:'Producto en cajas', cantidad:500, unidades_por_bulto:10, precio_unitario:12, peso_unitario_kg:1.2, largo_mm:400, ancho_mm:300, alto_mm:250})">+ Agregar en Cajas</button>
+          <button class="btn btn-secondary" type="button" onclick="agregarItem({presentacion:'PALLET', estibable:'NO', sku:'PAL-01', descripcion:'Carga paletizada', cantidad:20, unidades_por_bulto:1, precio_unitario:450, peso_unitario_kg:550, largo_mm:1200, ancho_mm:1000, alto_mm:1500})">+ Agregar en Pallet</button>
+          <button class="btn btn-secondary" type="button" onclick="agregarItem({presentacion:'GRANEL', estibable:'SI', sku:'GRA-01', descripcion:'Material a granel (kg)', cantidad:10000, unidades_por_bulto:1, precio_unitario:1.8, peso_unitario_kg:1, largo_mm:'', ancho_mm:'', alto_mm:'', volumen_m3_total:14})">+ Agregar a Granel</button>
+          <button class="btn btn-imp" type="button" onclick="calcular()">Recalcular cubicaje y costos</button>
+        </div>
+      </section>
+
+      <!-- 3. Equipo de transporte y margen -->
+      <section class="card card-imp">
+        <div class="card-head">
+          <h2>3. Equipo de transporte y margen comercial</h2>
+        </div>
+        <div class="grid">
+          <label>Tipo de contenedor estándar
+            <select id="tipo_contenedor" onchange="aplicarPresetContenedor()">
+              <option value="20GP">20 Pies Estándar (20' GP)</option>
+              <option value="40GP" selected>40 Pies Estándar (40' GP)</option>
+              <option value="40HC">40 Pies High Cube (40' HC)</option>
+              <option value="CUSTOM">Personalizado</option>
+            </select>
+          </label>
+          <label>Capacidad útil volumen (m³)
+            <input id="volumen_util_m3" type="number" step="0.1" value="58" onchange="calcular()" />
+          </label>
+          <label>Límite peso contenedor (kg)
+            <input id="limite_peso_contenedor_kg" type="number" step="any" value="26500" onchange="calcular()" />
+          </label>
+          <label>Contenedores manual (vacío = sugerido)
+            <input id="cantidad_contenedores_manual" type="number" min="1" step="1" placeholder="Automático" onchange="calcular()" />
+          </label>
+          <label>Margen ganancia (ej. 0.25 = 25%)
+            <input id="margen_ganancia" type="number" step="0.01" value="0.25" onchange="calcular()" />
+          </label>
+        </div>
+      </section>
+
+      <!-- 4. Gastos en origen, flete, seguro y destino -->
+      <section class="card card-imp">
+        <div class="card-head">
+          <h2>4. Costos logísticos (origen, flete internacional, seguro y destino)</h2>
+        </div>
+        <div class="grid">
+          <label>Flete terrestre origen T1 ($ / cont.)
+            <input id="flete_terrestre_origen" type="number" step="any" value="450" onchange="calcular()" />
+          </label>
+          <label>Gastos de exportación ($ / cont.)
+            <input id="gastos_exportacion" type="number" step="any" value="300" onchange="calcular()" />
+          </label>
+          <label>Gastos portuarios origen ($ / cont.)
+            <input id="gastos_portuarios_origen" type="number" step="any" value="400" onchange="calcular()" />
+          </label>
+          <label>Flete base por contenedor ($)
+            <input id="flete_base" type="number" step="any" value="2500" onchange="calcular()" />
+          </label>
+
+          <label>Recargos flete (% ARB/CAF/BAF ej. 0.02)
+            <input id="recargo_flete_tasa" type="number" step="0.001" value="0.01" onchange="calcular()" />
+          </label>
+          <label>Cargos fijos flete / BL ($ / cont.)
+            <input id="cargos_flete_fijos" type="number" step="any" value="125" onchange="calcular()" />
+          </label>
+          <div class="check-row">
+            <input id="lleva_seguro" type="checkbox" checked onchange="calcular()" />
+            <label for="lleva_seguro" style="flex-direction:row; color:var(--text);">Lleva seguro</label>
+          </div>
+          <label>Tasa seguro (ej. 0.01 = 1%)
+            <input id="tasa_seguro" type="number" step="0.001" value="0.01" onchange="calcular()" />
+          </label>
+
+          <label>Incremento sobre CFR para seguro (ej. 0.10)
+            <input id="incremento_seguro_cfr" type="number" step="0.01" value="0.10" onchange="calcular()" />
+          </label>
+          <label>Agente aduanero fijo ($ / cont.)
+            <input id="agente_fijo" type="number" step="any" value="0" onchange="calcular()" />
+          </label>
+          <label>Agente aduanero (% sobre CIF)
+            <input id="agente_tasa_cif" type="number" step="0.001" value="0.005" onchange="calcular()" />
+          </label>
+          <label>Puertos destino ($ / cont.)
+            <input id="puertos_destino" type="number" step="any" value="450" onchange="calcular()" />
+          </label>
+
+          <label>Transporte destino T3 ($ / cont.)
+            <input id="transporte_destino" type="number" step="any" value="250" onchange="calcular()" />
+          </label>
+          <label>Descarga fija ($ / cont.)
+            <input id="descarga_fija" type="number" step="any" value="100" onchange="calcular()" />
+          </label>
+          <label>Imprevistos (% ej. 0.01 = 1%)
+            <input id="tasa_imprevistos" type="number" step="0.01" value="0.01" onchange="calcular()" />
+          </label>
+        </div>
+      </section>
+
+      <!-- 5. Resultados y desglose -->
+      <section class="card card-imp" id="resultado-card">
+        <div class="card-head">
+          <h2>5. Resumen de importación y desglose por ítem</h2>
+        </div>
+        <div class="doc-meta" id="doc-meta-print"></div>
+        <div class="sugerencia-box" id="sugerencia-contenedores"></div>
+        <div class="kpis" id="kpis"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Descripción</th>
+                <th>Presentación</th>
+                <th>Permite apilar</th>
+                <th>Cant.</th>
+                <th>Bultos</th>
+                <th>Peso (kg)</th>
+                <th>Vol. efectivo (m³)</th>
+                <th>Base Compra ($)</th>
+                <th>Gastos Origen ($)</th>
+                <th>Flete ($)</th>
+                <th>Seguro ($)</th>
+                <th>CIF ($)</th>
+                <th>Ad valorem ($)</th>
+                <th>ISV ($)</th>
+                <th>Aduana/Dest. ($)</th>
+                <th>Imprevistos ($)</th>
+                <th>Costo total ($)</th>
+                <th>Costo unit. ($)</th>
+                <th>Venta sug. ($)</th>
+                <th>P. unit. sug. ($)</th>
+              </tr>
+            </thead>
+            <tbody id="res-items-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="pantalla-distribucion" class="view-group" style="display:none;">
+      <section class="card card-dist cubicaje-section" id="cubicaje-distribucion-card">
+        <div class="card-head">
+          <h2>
+            <svg class="sec-art" viewBox="0 0 84 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cubicaje de distribución">
+              <rect x="4" y="12" width="28" height="16" rx="2" fill="#047857"/>
+              <path d="M32 16H42L46 21V28H32V16Z" fill="#059669"/>
+              <circle cx="12" cy="31" r="4.5" fill="#064e3b"/>
+              <circle cx="39" cy="31" r="4.5" fill="#064e3b"/>
+              <rect x="38" y="20" width="26" height="14" rx="2" fill="#10b981"/>
+              <path d="M64 23H73L77 27V34H64V23Z" fill="#34d399"/>
+              <circle cx="45" cy="37" r="4" fill="#064e3b"/>
+              <circle cx="70" cy="37" r="4" fill="#064e3b"/>
+              <line x1="4" y1="43" x2="80" y2="43" stroke="#059669" stroke-width="2.5" stroke-dasharray="5 3" stroke-linecap="round"/>
+            </svg>
+            1. Calcular cubicaje y flota requerida (Distribución)
+          </h2>
+        </div>
+
+        <div class="grid" id="dist-params-grid">
+          <label>Materia a distribuir
+            <select id="dist_materia" onchange="alCambiarMateriaDist()">
+              <option value="VOLUMEN" selected>Volumen (galones / litros / m³)</option>
+              <option value="PESO">Peso (kg / lb / ton)</option>
+              <option value="DIMENSIONES">Dimensiones (largo x ancho x alto)</option>
+            </select>
+          </label>
+
+          <label>Permite apilar
+            <select id="dist_estibable" onchange="calcularDistribucion()">
+              <option value="SI" selected>SÍ</option>
+              <option value="NO">NO</option>
+            </select>
+          </label>
+
+          <label id="lbl-dist-cantidad">Cantidad total a distribuir
+            <input id="dist_volumen_total" type="number" step="any" value="500000" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+          </label>
+
+          <label id="lbl-dist-unidad">Unidad de medida
+            <select id="dist_unidad_select" onchange="calcularDistribucion()">
+              <option value="galones" selected>galones (gal US)</option>
+              <option value="litros">litros (L)</option>
+              <option value="m3">metros cúbicos (m³)</option>
+            </select>
+          </label>
+
+          <label id="lbl-dist-cap-camion">Capacidad por camión (m³)
+            <input id="dist_capacidad_camion" type="number" step="any" value="30" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+          </label>
+
+          <label>Altura útil del furgón (m)
+            <input id="dist_altura_furgon" type="number" step="0.01" value="2.20" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+          </label>
+
+          <label>Equipos base / Referencia
+            <input id="dist_equipos" type="number" step="any" value="18" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+          </label>
+
+          <label id="lbl-dim-unidad" style="display:none;">Unidad de dimensiones
+            <select id="dist_dim_unidad" onchange="calcularDistribucion()">
+              <option value="mm" selected>milímetros (mm)</option>
+              <option value="cm">centímetros (cm)</option>
+              <option value="m">metros (m)</option>
+            </select>
+          </label>
+          <label id="lbl-dim-largo" style="display:none;">Largo por unidad/bulto
+            <input id="dist_largo" type="number" step="any" value="400" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+          </label>
+          <label id="lbl-dim-ancho" style="display:none;">Ancho por unidad/bulto
+            <input id="dist_ancho" type="number" step="any" value="300" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+          </label>
+          <label id="lbl-dim-alto" style="display:none;">Alto por unidad/bulto
+            <input id="dist_alto" type="number" step="any" value="250" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+          </label>
+        </div>
+
+        <div class="conversion-box" id="dist-conversion-info"></div>
+      </section>
+
+      <section class="card card-dist" id="distribucion-card">
+        <div class="card-head">
+          <h2>2. Rutas y costos de distribución (desprendidos del cubicaje)</h2>
+          <div class="actions no-print">
+            <button class="btn btn-map btn-sm" type="button" onclick="calcularTodosKmDistribucion()">Calcular km auto en rutas (OSRM)</button>
+          </div>
+        </div>
+
+        <div class="origen-ubicacion-box">
+          <div class="origen-ubicacion-title">Ciudad de origen y parámetros operativos</div>
+          <div class="grid">
+            <label>Departamento de origen
+              <select id="dist_origen_depto" onchange="alCambiarDeptoOrigen()">
+                <option value="">-- Departamento --</option>
+              </select>
+            </label>
+            <label>Ciudad / Municipio de origen
+              <select id="dist_origen_ciudad_sel" onchange="alSeleccionarCiudadOrigen()">
+                <option value="">-- Ciudad --</option>
+              </select>
+            </label>
+            <label>Días hábiles / mes
+              <input id="dist_dias_habiles" type="number" step="any" value="20" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+            </label>
+            <label>Actividades de apoyo mensuales ($)
+              <input id="dist_act_apoyo_mensual" type="number" step="any" value="22250" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+            </label>
+            <label>Costo fijo / Abastecimiento base ($)
+              <input id="dist_costo_base_fijo" type="number" step="any" value="3.0159" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+            </label>
+            <label>Tipo de cambio / Factor conversión
+              <input id="dist_tipo_cambio" type="number" step="any" value="1" oninput="calcularDistribucion()" onchange="calcularDistribucion()" />
+            </label>
+          </div>
+          <div class="actions no-print" style="margin-top:0.65rem;">
+            <button class="btn btn-map btn-sm" type="button" onclick="abrirMapsOrigenDistribucion()">Ver origen en Google Maps</button>
+            <button class="btn btn-dist btn-sm" type="button" onclick="abrirSelectorMapa('origen')">Elegir origen en mapa</button>
+          </div>
+        </div>
+
+        <div id="dist-map-picker" class="map-picker-panel no-print">
+          <div class="map-picker-top">
+            <span id="map-picker-titulo">Seleccionar ubicación en mapa</span>
+            <button class="btn btn-danger" type="button" onclick="cerrarSelectorMapa()">Cerrar mapa</button>
+          </div>
+          <div id="dist-leaflet-map"></div>
+          <div class="map-picker-hint" id="map-picker-hint">
+            Haz clic sobre el mapa o arrastra el marcador para elegir la ubicación y calcular los kilómetros automáticamente.
+          </div>
+        </div>
+
+        <div id="dist-map-status" class="status-map"></div>
+        <div class="kpis" id="dist-kpis" style="margin-top:1rem;"></div>
+
+        <div class="table-wrap">
+          <table id="dist-table">
+            <thead id="dist-thead"></thead>
+            <tbody id="dist-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="actions no-print">
+          <button class="btn btn-secondary" type="button" onclick="agregarRutaDistribucion()">+ Agregar ruta / destino</button>
+          <button class="btn btn-dist" type="button" onclick="calcularDistribucion()">Recalcular distribución</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const ALTURA_UTIL_CONTENEDOR_M = 2.39;
+    const FACTOR_PENALIZACION_NO_ESTIBA = 1.20;
+
+    const DEPTOS_HONDURAS = {
+      "Francisco Morazán": ["Tegucigalpa, Honduras", "Talanga, Honduras", "Valle de Ángeles, Honduras", "Santa Lucía, Honduras", "Cedros, Honduras"],
+      "Cortés": ["San Pedro Sula, Honduras", "Puerto Cortés, Honduras", "Choloma, Honduras", "Villanueva, Honduras", "La Lima, Honduras", "Omoa, Honduras"],
+      "Comayagua": ["Comayagua, Honduras", "Siguatepeque, Honduras", "La Libertad, Honduras", "Taulabé, Honduras", "Esquías, Honduras"],
+      "Choluteca": ["Choluteca, Honduras", "San Marcos de Colón, Honduras", "Marcovia, Honduras", "Pespire, Honduras"],
+      "Atlántida": ["La Ceiba, Honduras", "Tela, Honduras", "Jutiapa, Honduras", "Arizona, Honduras"],
+      "Copán": ["Santa Rosa de Copán, Honduras", "Copán Ruinas, Honduras", "Nueva Arcadia, Honduras", "Cucuyagua, Honduras"],
+      "Yoro": ["El Progreso, Honduras", "Yoro, Honduras", "Olanchito, Honduras"],
+      "Olancho": ["Juticalpa, Honduras", "Catacamas, Honduras", "Campamento, Honduras"],
+      "El Paraíso": ["Danlí, Honduras", "Yuscarán, Honduras", "El Paraíso, Honduras"],
+      "Valle": ["Nacaome, Honduras", "San Lorenzo, Honduras"],
+      "Santa Bárbara": ["Santa Bárbara, Honduras", "Quimistán, Honduras", "Ilama, Honduras"],
+      "Intibucá": ["La Esperanza, Honduras", "Jesús de Otoro, Honduras"],
+      "La Paz": ["La Paz, Honduras", "Marcala, Honduras"],
+      "Colón": ["Trujillo, Honduras", "Tocoa, Honduras", "Sabá, Honduras"],
+      "Lempira": ["Gracias, Honduras", "Lepaera, Honduras"],
+      "Ocotepeque": ["Nueva Ocotepeque, Honduras", "San Marcos, Honduras"],
+      "Islas de la Bahía": ["Roatán, Honduras", "Utila, Honduras", "Guanaja, Honduras"]
+    };
+
+    const PRESETS_CONTENEDOR = {
+      "20GP": { vol_m3: 28.0, peso_kg: 21700 },
+      "40GP": { vol_m3: 58.0, peso_kg: 26500 },
+      "40HC": { vol_m3: 68.0, peso_kg: 26300 }
+    };
+
+    const REGLAS_INCOTERM = {
+      EXW: { t1Origen: true,  gExport: true,  gPortOrigen: true,  flete: true,  seguro: true,  puertosDest: true,  transporteDest: true,  descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      FCA: { t1Origen: false, gExport: true,  gPortOrigen: true,  flete: true,  seguro: true,  puertosDest: true,  transporteDest: true,  descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      FAS: { t1Origen: false, gExport: false, gPortOrigen: true,  flete: true,  seguro: true,  puertosDest: true,  transporteDest: true,  descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      FOB: { t1Origen: false, gExport: false, gPortOrigen: false, flete: true,  seguro: true,  puertosDest: true,  transporteDest: true,  descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      CFR: { t1Origen: false, gExport: false, gPortOrigen: false, flete: false, seguro: true,  puertosDest: true,  transporteDest: true,  descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      CPT: { t1Origen: false, gExport: false, gPortOrigen: false, flete: false, seguro: true,  puertosDest: true,  transporteDest: true,  descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      CIF: { t1Origen: false, gExport: false, gPortOrigen: false, flete: false, seguro: false, puertosDest: true,  transporteDest: true,  descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      CIP: { t1Origen: false, gExport: false, gPortOrigen: false, flete: false, seguro: false, puertosDest: true,  transporteDest: true,  descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      DAP: { t1Origen: false, gExport: false, gPortOrigen: false, flete: false, seguro: false, puertosDest: false, transporteDest: false, descarga: true,  aduanaImpuestos: true,  imprevistos: true },
+      DPU: { t1Origen: false, gExport: false, gPortOrigen: false, flete: false, seguro: false, puertosDest: false, transporteDest: false, descarga: false, aduanaImpuestos: true,  imprevistos: true },
+      DDP: { t1Origen: false, gExport: false, gPortOrigen: false, flete: false, seguro: false, puertosDest: false, transporteDest: false, descarga: false, aduanaImpuestos: false, imprevistos: false }
+    };
+
+    const RUTAS_INICIALES = [
+      { destino: "Comayagua, Honduras", porcentaje: 0.15, recorridos: 83,  entregas: 20, tiempoDias: 1, costoOpDirecto: 131.21, indAA: 0.1829 },
+      { destino: "San Pedro Sula, Honduras", porcentaje: 0.35, recorridos: 245, entregas: 60, tiempoDias: 2, costoOpDirecto: 309.26, indAA: 0.1829 },
+      { destino: "Choluteca, Honduras", porcentaje: 0.20, recorridos: 136, entregas: 30, tiempoDias: 1, costoOpDirecto: 186.82, indAA: 0.1829 },
+      { destino: "La Ceiba, Honduras", porcentaje: 0.15, recorridos: 392, entregas: 25, tiempoDias: 2, costoOpDirecto: 342.75, indAA: 0.1829 },
+      { destino: "Santa Rosa de Copán, Honduras", porcentaje: 0.15, recorridos: 315, entregas: 25, tiempoDias: 2, costoOpDirecto: 507.55, indAA: 0.1829 }
+    ];
+
+    let pantallaActual = "importacion";
+    let ultimoReporte = null;
+    let ultimaDistribucion = null;
+    let timerKmImp = null;
+    let timerKmDistAll = null;
+    const cacheKm = new Map();
+
+    let mapaDist = null;
+    let marcadorDist = null;
+    let objetivoMapa = null;
+
+    function cambiarPantalla(pantalla) {
+      pantallaActual = pantalla;
+      const impEl = document.getElementById("pantalla-importacion");
+      const distEl = document.getElementById("pantalla-distribucion");
+
+      if (pantalla === "importacion") {
+        impEl.style.display = "grid";
+        distEl.style.display = "none";
+      } else if (pantalla === "distribucion") {
+        impEl.style.display = "none";
+        distEl.style.display = "grid";
+        calcularDistribucion();
+      } else {
+        impEl.style.display = "grid";
+        distEl.style.display = "grid";
+        calcularDistribucion();
+      }
+
+      document.getElementById("tab-importacion").classList.toggle("active", pantalla === "importacion");
+      document.getElementById("tab-distribucion").classList.toggle("active", pantalla === "distribucion");
+      document.getElementById("tab-todas").classList.toggle("active", pantalla === "todas");
+    }
+
+    function num(val, def = 0) {
+      const n = parseFloat(val);
+      return Number.isFinite(n) ? n : def;
+    }
+
+    function optNum(val) {
+      if (val === "" || val === null || val === undefined) return null;
+      const n = parseFloat(val);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function formatoMoneda(val) {
+      const n = num(val, 0);
+      return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function buscarUbicacionPorCiudad(ciudadTexto) {
+      if (!ciudadTexto) return { depto: "", ciudad: "" };
+      const clean = ciudadTexto.trim().toLowerCase();
+      for (const [depto, ciudades] of Object.entries(DEPTOS_HONDURAS)) {
+        const match = ciudades.find(c => c.toLowerCase() === clean || c.toLowerCase().includes(clean.split(",")[0].trim()));
+        if (match) return { depto, ciudad: match };
+      }
+      return { depto: "", ciudad: ciudadTexto };
+    }
+
+    function obtenerOrigenActual() {
+      const selCiudad = document.getElementById("dist_origen_ciudad_sel");
+      const selDepto = document.getElementById("dist_origen_depto");
+      if (selCiudad && selCiudad.value) return selCiudad.value;
+      if (selDepto && selDepto.value) return `${selDepto.value}, Honduras`;
+      return "Tegucigalpa, Honduras";
+    }
+
+    function poblarSelectDeptos() {
+      const opts = `<option value="">-- Departamento --</option>` +
+        Object.keys(DEPTOS_HONDURAS).map(d => `<option value="${d}">${d}</option>`).join("");
+
+      const selOrigenDepto = document.getElementById("dist_origen_depto");
+      selOrigenDepto.innerHTML = opts;
+      selOrigenDepto.value = "Francisco Morazán";
+      alCambiarDeptoOrigen("Tegucigalpa, Honduras");
+    }
+
+    function alCambiarDeptoOrigen(ciudadPredefinida = "") {
+      const depto = document.getElementById("dist_origen_depto").value;
+      const selCiudad = document.getElementById("dist_origen_ciudad_sel");
+      const ciudades = DEPTOS_HONDURAS[depto] || [];
+      selCiudad.innerHTML = `<option value="">-- Ciudad --</option>` +
+        ciudades.map(c => `<option value="${c}">${c}</option>`).join("");
+      if (ciudadPredefinida && ciudades.includes(ciudadPredefinida)) {
+        selCiudad.value = ciudadPredefinida;
+      } else if (ciudades.length > 0) {
+        selCiudad.value = ciudades[0];
+      }
+      calcularDistribucion();
+      programarTodosKmDistribucion();
+    }
+
+    function alSeleccionarCiudadOrigen() {
+      calcularDistribucion();
+      calcularTodosKmDistribucion();
+    }
+
+    function llenarOpcionesCiudadFila(selectCiudad, depto, ciudadActual = "") {
+      const ciudades = DEPTOS_HONDURAS[depto] || [];
+      let html = `<option value="">-- Ciudad --</option>` +
+        ciudades.map(c => `<option value="${c}">${c}</option>`).join("");
+      if (ciudadActual && !ciudades.includes(ciudadActual)) {
+        html += `<option value="${ciudadActual}">${ciudadActual}</option>`;
+      }
+      selectCiudad.innerHTML = html;
+      if (ciudadActual) {
+        selectCiudad.value = ciudadActual;
+      }
+    }
+
+    async function alCambiarDeptoFila(selectDepto) {
+      const tr = selectDepto.closest("tr");
+      const selCiudad = tr.querySelector("select.row-ciudad");
+      const depto = selectDepto.value;
+      const ciudades = DEPTOS_HONDURAS[depto] || [];
+      llenarOpcionesCiudadFila(selCiudad, depto, ciudades[0] || "");
+      calcularDistribucion();
+      if (ciudades[0]) {
+        await actualizarKmFila(tr);
+      }
+    }
+
+    async function alCambiarCiudadFila(selectCiudad) {
+      const tr = selectCiudad.closest("tr");
+      calcularDistribucion();
+      if (selectCiudad.value) {
+        await actualizarKmFila(tr);
+      }
+    }
+
+    async function geocodificar(lugar) {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(lugar)}`;
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      if (!res.ok) throw new Error("No se pudo geocodificar " + lugar);
+      const data = await res.json();
+      if (!data.length) throw new Error("Ubicación no encontrada: " + lugar);
+      return {
+        lat: parseFloat(data[0].lat),
+        lon: parseFloat(data[0].lon),
+        displayName: data[0].display_name || lugar
+      };
+    }
+
+    async function geocodificarInverso(lat, lon) {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=10`;
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      if (!res.ok) return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      const data = await res.json();
+      const addr = data.address || {};
+      const city = addr.city || addr.town || addr.municipality || addr.village || addr.county || "";
+      const state = addr.state || "";
+      const country = addr.country || "";
+      const partes = [city, state, country].filter(Boolean);
+      return partes.length ? partes.slice(0, 2).join(", ") : `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    }
+
+    async function obtenerKmOSRM(origen, destino) {
+      const key = `${origen.trim().toLowerCase()}||${destino.trim().toLowerCase()}`;
+      if (cacheKm.has(key)) return cacheKm.get(key);
+
+      const p1 = await geocodificar(origen);
+      const p2 = await geocodificar(destino);
+      const url = `https://router.project-osrm.org/route/v1/driving/${p1.lon},${p1.lat};${p2.lon},${p2.lat}?overview=false`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Error consultando OSRM");
+      const data = await res.json();
+      if (!data.routes || !data.routes.length) throw new Error("No se encontró ruta");
+      const km = Number((data.routes[0].distance / 1000).toFixed(1));
+      cacheKm.set(key, km);
+      return km;
+    }
+
+    function abrirMapsImportacion() {
+      const origen = document.getElementById("imp_origen").value.trim();
+      const destino = document.getElementById("imp_destino").value.trim();
+      if (!origen || !destino) return;
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origen)}&destination=${encodeURIComponent(destino)}&travelmode=driving`;
+      window.open(url, "_blank");
+    }
+
+    function abrirMapsOrigenDistribucion() {
+      const origen = obtenerOrigenActual().trim();
+      if (!origen) return;
+      const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(origen)}`;
+      window.open(url, "_blank");
+    }
+
+    function abrirMapsRuta(btn) {
+      const tr = btn.closest("tr");
+      const origen = obtenerOrigenActual().trim();
+      const destino = tr.querySelector("select.row-ciudad").value.trim();
+      if (!origen || !destino) return;
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origen)}&destination=${encodeURIComponent(destino)}&travelmode=driving`;
+      window.open(url, "_blank");
+    }
+
+    async function aplicarCoordenadaEnObjetivo(lat, lon) {
+      const lugarTexto = await geocodificarInverso(lat, lon);
+      const encontrada = buscarUbicacionPorCiudad(lugarTexto);
+      if (objetivoMapa === "origen") {
+        const selDepto = document.getElementById("dist_origen_depto");
+        const selCiudad = document.getElementById("dist_origen_ciudad_sel");
+        if (encontrada.depto) {
+          selDepto.value = encontrada.depto;
+          llenarOpcionesCiudadFila(selCiudad, encontrada.depto, encontrada.ciudad);
+        } else {
+          const opt = document.createElement("option");
+          opt.value = lugarTexto;
+          opt.textContent = lugarTexto;
+          selCiudad.appendChild(opt);
+          selCiudad.value = lugarTexto;
+        }
+        document.getElementById("map-picker-hint").textContent = `Origen seleccionado en mapa: ${lugarTexto} (${lat.toFixed(4)}, ${lon.toFixed(4)}).`;
+        calcularDistribucion();
+        await calcularTodosKmDistribucion();
+      } else if (objetivoMapa) {
+        const tr = objetivoMapa;
+        const selDepto = tr.querySelector("select.row-depto");
+        const selCiudad = tr.querySelector("select.row-ciudad");
+        if (encontrada.depto) {
+          selDepto.value = encontrada.depto;
+          llenarOpcionesCiudadFila(selCiudad, encontrada.depto, encontrada.ciudad);
+        } else {
+          const opt = document.createElement("option");
+          opt.value = lugarTexto;
+          opt.textContent = lugarTexto;
+          selCiudad.appendChild(opt);
+          selCiudad.value = lugarTexto;
+        }
+        document.getElementById("map-picker-hint").textContent = `Destino seleccionado en mapa: ${lugarTexto} (${lat.toFixed(4)}, ${lon.toFixed(4)}).`;
+        await actualizarKmFila(tr);
+      }
+    }
+
+    async function abrirSelectorMapa(tipo, btn = null) {
+      const panel = document.getElementById("dist-map-picker");
+      panel.style.display = "block";
+
+      let latInicial = 14.0723;
+      let lonInicial = -87.1921;
+
+      if (tipo === "origen") {
+        objetivoMapa = "origen";
+        const origenVal = obtenerOrigenActual().trim();
+        document.getElementById("map-picker-titulo").textContent = `Elegir ciudad de origen en mapa (${origenVal || "Honduras"})`;
+        if (origenVal) {
+          try {
+            const p = await geocodificar(origenVal);
+            latInicial = p.lat;
+            lonInicial = p.lon;
+          } catch (_) {}
+        }
+      } else {
+        const tr = btn.closest("tr");
+        objetivoMapa = tr;
+        const destVal = tr.querySelector("select.row-ciudad").value.trim();
+        document.getElementById("map-picker-titulo").textContent = `Elegir destino en mapa (${destVal || "Nueva Ruta"})`;
+        if (destVal) {
+          try {
+            const p = await geocodificar(destVal);
+            latInicial = p.lat;
+            lonInicial = p.lon;
+          } catch (_) {}
+        }
+      }
+
+      if (typeof L !== "undefined") {
+        if (!mapaDist) {
+          mapaDist = L.map("dist-leaflet-map").setView([latInicial, lonInicial], 8);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 18,
+            attribution: "© OpenStreetMap"
+          }).addTo(mapaDist);
+
+          marcadorDist = L.marker([latInicial, lonInicial], { draggable: true }).addTo(mapaDist);
+
+          mapaDist.on("click", async (e) => {
+            marcadorDist.setLatLng(e.latlng);
+            await aplicarCoordenadaEnObjetivo(e.latlng.lat, e.latlng.lng);
+          });
+
+          marcadorDist.on("dragend", async () => {
+            const pos = marcadorDist.getLatLng();
+            await aplicarCoordenadaEnObjetivo(pos.lat, pos.lng);
+          });
+        } else {
+          mapaDist.setView([latInicial, lonInicial], 8);
+          marcadorDist.setLatLng([latInicial, lonInicial]);
+          setTimeout(() => mapaDist.invalidateSize(), 120);
+        }
+      }
+
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function cerrarSelectorMapa() {
+      document.getElementById("dist-map-picker").style.display = "none";
+      objetivoMapa = null;
+    }
+
+    function programarKmImportacionAuto() {
+      calcular();
+      clearTimeout(timerKmImp);
+      timerKmImp = setTimeout(() => {
+        calcularKmImportacionAuto();
+      }, 700);
+    }
+
+    async function calcularKmImportacionAuto() {
+      const origen = document.getElementById("imp_origen").value.trim();
+      const destino = document.getElementById("imp_destino").value.trim();
+      const status = document.getElementById("imp-map-status");
+      if (!origen || !destino) {
+        status.textContent = "Ingresa origen y destino para calcular los km.";
+        return;
+      }
+      status.textContent = "Calculando distancia en ruta...";
+      try {
+        const km = await obtenerKmOSRM(origen, destino);
+        document.getElementById("imp_distancia_km").value = km;
+        status.textContent = `Distancia calculada: ${km} km (${origen} → ${destino}).`;
+        calcular();
+      } catch (e) {
+        status.textContent = "No se pudo calcular automáticamente (" + e.message + "). Usa 'Ver ruta en Google Maps' para consultar.";
+      }
+    }
+
+    async function actualizarKmFila(tr) {
+      const origen = obtenerOrigenActual().trim();
+      const destino = tr.querySelector("select.row-ciudad").value.trim();
+      const kmInput = tr.querySelector('[data-d="recorridos"]');
+      const status = document.getElementById("dist-map-status");
+
+      if (!origen || !destino || destino.length < 3) return;
+      status.textContent = `Actualizando km para "${destino}" desde ${origen}...`;
+      try {
+        const km = await obtenerKmOSRM(origen, destino);
+        kmInput.value = km;
+        status.textContent = `Ruta "${origen} → ${destino}" actualizada a ${km} km.`;
+        calcularDistribucion();
+      } catch (e) {
+        status.textContent = `No se encontró distancia automática para "${destino}" (${e.message}). Puedes ingresar los km manualmente o abrir Maps.`;
+      }
+    }
+
+    function programarTodosKmDistribucion() {
+      clearTimeout(timerKmDistAll);
+      timerKmDistAll = setTimeout(() => {
+        calcularTodosKmDistribucion();
+      }, 650);
+    }
+
+    async function calcularTodosKmDistribucion() {
+      const origen = obtenerOrigenActual().trim();
+      const status = document.getElementById("dist-map-status");
+      if (!origen || origen.length < 3) {
+        status.textContent = "Selecciona un departamento y ciudad de origen para calcular las rutas.";
+        return;
+      }
+      const rows = Array.from(document.querySelectorAll("#dist-tbody tr"));
+      status.textContent = `Calculando distancias desde ${origen}...`;
+      let ok = 0;
+      for (const tr of rows) {
+        const destino = tr.querySelector("select.row-ciudad").value.trim();
+        if (!destino || destino.length < 3) continue;
+        try {
+          const km = await obtenerKmOSRM(origen, destino);
+          tr.querySelector('[data-d="recorridos"]').value = km;
+          ok++;
+        } catch (e) {
+          console.warn(e);
+        }
+      }
+      status.textContent = `Listo: ${ok} de ${rows.length} ruta(s) actualizadas desde ${origen}.`;
+      calcularDistribucion();
+    }
+
+    function aplicarPresetContenedor() {
+      const tipo = document.getElementById("tipo_contenedor").value;
+      if (PRESETS_CONTENEDOR[tipo]) {
+        document.getElementById("volumen_util_m3").value = PRESETS_CONTENEDOR[tipo].vol_m3;
+        document.getElementById("limite_peso_contenedor_kg").value = PRESETS_CONTENEDOR[tipo].peso_kg;
+      }
+      document.getElementById("cantidad_contenedores_manual").value = "";
+      calcular();
+    }
+
+    function alCambiarPresentacion(selectEl) {
+      const card = selectEl.closest(".item-vertical-card");
+      const pres = selectEl.value;
+      const lEl = card.querySelector('[data-f="largo_mm"]');
+      const aEl = card.querySelector('[data-f="ancho_mm"]');
+      const hEl = card.querySelector('[data-f="alto_mm"]');
+      const uBultoEl = card.querySelector('[data-f="unidades_por_bulto"]');
+
+      if (pres === "PALLET") {
+        if (!lEl.value) lEl.value = 1200;
+        if (!aEl.value) aEl.value = 1000;
+        if (!hEl.value) hEl.value = 1500;
+        if (!uBultoEl.value || num(uBultoEl.value) <= 0) uBultoEl.value = 1;
+      } else if (pres === "CAJAS") {
+        if (!lEl.value) lEl.value = 400;
+        if (!aEl.value) aEl.value = 300;
+        if (!hEl.value) hEl.value = 250;
+        if (!uBultoEl.value || num(uBultoEl.value) <= 0) uBultoEl.value = 1;
+      } else if (pres === "GRANEL") {
+        lEl.value = "";
+        aEl.value = "";
+        hEl.value = "";
+        uBultoEl.value = 1;
+      }
+      calcular();
+    }
+
+    function refrescarTitulosVerticales() {
+      const cards = Array.from(document.querySelectorAll("#items-vertical-container .item-vertical-card"));
+      cards.forEach((card, idx) => {
+        const skuVal = card.querySelector('[data-f="sku"]').value || `Ítem ${idx + 1}`;
+        const titleEl = card.querySelector(".item-vertical-title");
+        if (titleEl) titleEl.textContent = `Ítem ${idx + 1}: ${skuVal}`;
+      });
+    }
+
+    function agregarItem(data = {}) {
+      const container = document.getElementById("items-vertical-container");
+      const idx = container.children.length + 1;
+      const card = document.createElement("div");
+      card.className = "item-vertical-card";
+
+      const pres = data.presentacion ?? "CAJAS";
+      const est = data.estibable ?? "SI";
+      const skuVal = data.sku ?? `PROD-${idx}`;
+
+      card.innerHTML = `
+        <div class="item-vertical-header">
+          <span class="item-vertical-title">Ítem ${idx}: ${skuVal}</span>
+          <button class="btn btn-danger no-print" type="button" onclick="this.closest('.item-vertical-card').remove(); refrescarTitulosVerticales(); calcular();">Quitar</button>
+        </div>
+        <div class="item-vertical-rows">
+          <div class="v-field-row">
+            <span class="v-field-label">SKU</span>
+            <input data-f="sku" value="${skuVal}" oninput="refrescarTitulosVerticales()" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Descripción</span>
+            <input data-f="descripcion" value="${data.descripcion ?? "Producto en cajas"}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Presentación</span>
+            <select data-f="presentacion" onchange="alCambiarPresentacion(this)">
+              <option value="CAJAS" ${pres === "CAJAS" ? "selected" : ""}>CAJAS</option>
+              <option value="PALLET" ${pres === "PALLET" ? "selected" : ""}>PALLET</option>
+              <option value="GRANEL" ${pres === "GRANEL" ? "selected" : ""}>GRANEL</option>
+            </select>
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Permite apilar</span>
+            <select data-f="estibable" onchange="calcular()">
+              <option value="SI" ${est === "SI" ? "selected" : ""}>SÍ</option>
+              <option value="NO" ${est === "NO" ? "selected" : ""}>NO</option>
+            </select>
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Cant. total</span>
+            <input data-f="cantidad" type="number" step="any" value="${data.cantidad ?? 200}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Unid. / Bulto</span>
+            <input data-f="unidades_por_bulto" type="number" min="0.0001" step="any" value="${data.unidades_por_bulto ?? 10}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Bultos calc.</span>
+            <input data-f="bultos_calc" type="text" readonly style="background:#f8fafc; font-weight:600;" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Precio unit. ($)</span>
+            <input data-f="precio_unitario" type="number" step="any" value="${data.precio_unitario ?? 15}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Peso unit. (kg)</span>
+            <input data-f="peso_unitario_kg" type="number" step="any" value="${data.peso_unitario_kg ?? 1.5}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Largo bulto (mm)</span>
+            <input data-f="largo_mm" type="number" step="any" value="${data.largo_mm !== undefined ? data.largo_mm : 400}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Ancho bulto (mm)</span>
+            <input data-f="ancho_mm" type="number" step="any" value="${data.ancho_mm !== undefined ? data.ancho_mm : 300}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Alto bulto (mm)</span>
+            <input data-f="alto_mm" type="number" step="any" value="${data.alto_mm !== undefined ? data.alto_mm : 250}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Vol. total (m³)</span>
+            <input data-f="volumen_m3_total" type="number" step="any" value="${data.volumen_m3_total ?? ""}" placeholder="Auto" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">Ad valorem</span>
+            <input data-f="tasa_ad_valorem" type="number" step="0.01" value="${data.tasa_ad_valorem ?? 0.01}" onchange="calcular()" />
+          </div>
+          <div class="v-field-row">
+            <span class="v-field-label">ISV</span>
+            <input data-f="tasa_isv" type="number" step="0.01" value="${data.tasa_isv ?? 0.15}" onchange="calcular()" />
+          </div>
+        </div>
+      `;
+      container.appendChild(card);
+      calcular();
+    }
+
+    function leerItems() {
+      return Array.from(document.querySelectorAll("#items-vertical-container .item-vertical-card")).map(card => {
+        const g = f => card.querySelector(`[data-f="${f}"]`).value;
+        const presentacion = g("presentacion");
+        const estibable = g("estibable");
+        const cantidad = num(g("cantidad"));
+        const unidPorBulto = Math.max(0.0001, num(g("unidades_por_bulto"), 1));
+        const bultos = presentacion === "GRANEL" ? 0 : Math.ceil(cantidad / unidPorBulto);
+
+        card.querySelector('[data-f="bultos_calc"]').value =
+          presentacion === "GRANEL" ? "Granel" : `${bultos} ${presentacion === "PALLET" ? "plt" : "cajas"}`;
+
+        return {
+          sku: g("sku"),
+          descripcion: g("descripcion"),
+          presentacion,
+          estibable,
+          cantidad,
+          unidades_por_bulto: unidPorBulto,
+          bultos,
+          precio_unitario: num(g("precio_unitario")),
+          peso_unitario_kg: num(g("peso_unitario_kg")),
+          largo_mm: optNum(g("largo_mm")),
+          ancho_mm: optNum(g("ancho_mm")),
+          alto_mm: optNum(g("alto_mm")),
+          volumen_m3_total: optNum(g("volumen_m3_total")),
+          tasa_ad_valorem: num(g("tasa_ad_valorem")),
+          tasa_isv: num(g("tasa_isv"), 0.15),
+          base_isv_incluye_ad_valorem: true
+        };
+      });
+    }
+
+    function estimarContenedores(cot, filas) {
+      const pesoTotal = filas.reduce((s, f) => s + f.peso_kg, 0);
+      const volEfectivoTotal = filas.reduce((s, f) => s + f.volumen_efectivo_m3, 0);
+      const volEstibadoTotal = filas.reduce((s, f) => s + f.volumen_estibado_m3, 0);
+
+      let cPeso = 1;
+      if (cot.limite_peso_contenedor_kg > 0 && pesoTotal > 0) {
+        cPeso = Math.max(1, Math.ceil(pesoTotal / cot.limite_peso_contenedor_kg));
+      }
+
+      let cVolNormal = 1;
+      if (cot.volumen_util_m3 > 0 && volEstibadoTotal > 0) {
+        cVolNormal = Math.max(1, Math.ceil(volEstibadoTotal / cot.volumen_util_m3));
+      }
+
+      let cVol = 1;
+      if (cot.volumen_util_m3 > 0 && volEfectivoTotal > 0) {
+        cVol = Math.max(1, Math.ceil(volEfectivoTotal / cot.volumen_util_m3));
+      }
+
+      const sugeridos = filas.length > 0 ? Math.max(cPeso, cVol) : 1;
+      const usados = (cot.cantidad_contenedores_manual && cot.cantidad_contenedores_manual > 0)
+        ? cot.cantidad_contenedores_manual
+        : sugeridos;
+
+      const factorLimitante = cVol > cPeso
+        ? (cVol > cVolNormal ? "NO ESTIBABLE / VOLUMEN" : "VOLUMEN (dimensiones)")
+        : (cPeso > cVol ? "PESO máximo" : "EQUILIBRADO (volumen y peso)");
+
+      return { sugeridos, usados, cPeso, cVol, cVolNormal, pesoTotal, volEfectivoTotal, volEstibadoTotal, factorLimitante };
+    }
+
+    function calcular() {
+      const cot = {
+        id_cotizacion: document.getElementById("id_cotizacion").value || "FAC-001",
+        cliente_nombre: document.getElementById("cliente_nombre").value || "Cliente General",
+        cliente_rtn: document.getElementById("cliente_rtn").value || "",
+        origen: document.getElementById("imp_origen").value || "",
+        destino: document.getElementById("imp_destino").value || "",
+        distancia_km: num(document.getElementById("imp_distancia_km").value, 0),
+        incoterm_compra: document.getElementById("incoterm_compra").value,
+        via: document.getElementById("via").value,
+        tipo_contenedor: document.getElementById("tipo_contenedor").options[document.getElementById("tipo_contenedor").selectedIndex].text,
+        volumen_util_m3: num(document.getElementById("volumen_util_m3").value, 58),
+        limite_peso_contenedor_kg: num(document.getElementById("limite_peso_contenedor_kg").value, 26500),
+        cantidad_contenedores_manual: optNum(document.getElementById("cantidad_contenedores_manual").value),
+        flete_terrestre_origen: num(document.getElementById("flete_terrestre_origen").value),
+        gastos_exportacion: num(document.getElementById("gastos_exportacion").value),
+        gastos_portuarios_origen: num(document.getElementById("gastos_portuarios_origen").value),
+        flete_base: num(document.getElementById("flete_base").value),
+        recargo_flete_tasa: num(document.getElementById("recargo_flete_tasa").value),
+        cargos_flete_fijos: num(document.getElementById("cargos_flete_fijos").value),
+        lleva_seguro: document.getElementById("lleva_seguro").checked,
+        tasa_seguro: num(document.getElementById("tasa_seguro").value),
+        incremento_seguro_cfr: num(document.getElementById("incremento_seguro_cfr").value),
+        agente_fijo: num(document.getElementById("agente_fijo").value),
+        agente_tasa_cif: num(document.getElementById("agente_tasa_cif").value),
+        puertos_destino: num(document.getElementById("puertos_destino").value),
+        transporte_destino: num(document.getElementById("transporte_destino").value),
+        descarga_fija: num(document.getElementById("descarga_fija").value),
+        tasa_imprevistos: num(document.getElementById("tasa_imprevistos").value),
+        margen_ganancia: num(document.getElementById("margen_ganancia").value),
+        items: leerItems()
+      };
+
+      const filas = cot.items.map(it => {
+        const peso_kg = it.cantidad * it.peso_unitario_kg;
+        const valor_base = it.cantidad * it.precio_unitario;
+
+        let volumen_neto_m3 = 0;
+        let volumen_sin_no_estiba_m3 = 0;
+
+        if (it.volumen_m3_total !== null && it.volumen_m3_total > 0) {
+          volumen_sin_no_estiba_m3 = it.volumen_m3_total;
+          volumen_neto_m3 = it.estibable === "NO"
+            ? it.volumen_m3_total * FACTOR_PENALIZACION_NO_ESTIBA
+            : it.volumen_m3_total;
+        } else if (it.largo_mm && it.ancho_mm && it.alto_mm) {
+          const factorMultiplicador = it.presentacion === "GRANEL" ? it.cantidad : it.bultos;
+          const altoRealM = it.alto_mm / 1000;
+          volumen_sin_no_estiba_m3 = (it.largo_mm / 1000) * (it.ancho_mm / 1000) * altoRealM * factorMultiplicador;
+
+          if (it.estibable === "NO") {
+            const altoEfectivoM = Math.max(altoRealM, ALTURA_UTIL_CONTENEDOR_M);
+            volumen_neto_m3 = (it.largo_mm / 1000) * (it.ancho_mm / 1000) * altoEfectivoM * factorMultiplicador * FACTOR_PENALIZACION_NO_ESTIBA;
+          } else {
+            volumen_neto_m3 = volumen_sin_no_estiba_m3;
+          }
+        }
+
+        const factorEstiba = it.presentacion === "PALLET" ? 1.15 : 1.0;
+        const volumen_estibado_m3 = volumen_sin_no_estiba_m3 * factorEstiba;
+        const volumen_efectivo_m3 = volumen_neto_m3 * factorEstiba;
+
+        return { item: it, peso_kg, valor_base, volumen_neto_m3, volumen_efectivo_m3, volumen_estibado_m3 };
+      });
+
+      const n = filas.length;
+      const est = estimarContenedores(cot, filas);
+      const conts = est.usados;
+      const noEstibablesCount = filas.filter(f => f.item.estibable === "NO").length;
+
+      document.getElementById("imp-cubicaje-resumen").innerHTML = `
+        <strong>Resumen de cubicaje:</strong>
+        Volumen base: <strong>${est.volEstibadoTotal.toFixed(2)} m³</strong> |
+        Volumen efectivo (con estiba/apilado): <strong>${est.volEfectivoTotal.toFixed(2)} m³</strong> |
+        Peso total: <strong>${est.pesoTotal.toFixed(2)} kg</strong> |
+        Ítems sin apilar: <strong>${noEstibablesCount}</strong> →
+        <strong>Contenedores sugeridos: ${est.sugeridos}</strong> (${cot.tipo_contenedor}, cap. ${cot.volumen_util_m3} m³ / ${cot.limite_peso_contenedor_kg} kg).
+      `;
+
+      const inc = cot.incoterm_compra;
+      const regla = REGLAS_INCOTERM[inc] || REGLAS_INCOTERM.FOB;
+
+      const totalOrigen =
+        (regla.t1Origen ? cot.flete_terrestre_origen * conts : 0) +
+        (regla.gExport ? cot.gastos_exportacion * conts : 0) +
+        (regla.gPortOrigen ? cot.gastos_portuarios_origen * conts : 0);
+
+      const origenPorItem = n > 0 ? totalOrigen / n : 0;
+
+      let fletePorItem = 0;
+      if (regla.flete && n > 0) {
+        const fBase = cot.flete_base * conts;
+        const fTotal = fBase + (fBase * cot.recargo_flete_tasa) + (cot.cargos_flete_fijos * conts);
+        fletePorItem = fTotal / n;
+      }
+
+      const tot = { base: 0, origen: 0, flete: 0, cif: 0, adValorem: 0, isv: 0, costoTotal: 0, ventaSug: 0 };
+      const resBody = document.getElementById("res-items-body");
+      resBody.innerHTML = "";
+      const detalle = [];
+
+      filas.forEach(f => {
+        const it = f.item;
+        const cfrItem = f.valor_base + origenPorItem + fletePorItem;
+
+        const incluyeSeguro = cot.lleva_seguro && regla.seguro;
+        const baseSeguro = cfrItem * (1 + cot.incremento_seguro_cfr);
+        const seguro = incluyeSeguro ? baseSeguro * cot.tasa_seguro : 0;
+
+        const cif = cfrItem + seguro;
+
+        const adValorem = regla.aduanaImpuestos ? cif * it.tasa_ad_valorem : 0;
+        const baseIsv = it.base_isv_incluye_ad_valorem ? cif + adValorem : cif;
+        const isv = regla.aduanaImpuestos ? baseIsv * it.tasa_isv : 0;
+
+        const puertosMonto = regla.puertosDest ? (cot.puertos_destino * conts) / n : 0;
+        const transporteMonto = regla.transporteDest ? (cot.transporte_destino * conts) / n : 0;
+        const descargaMonto = regla.descarga ? (cot.descarga_fija * conts) / n : 0;
+        const agenteMonto = regla.aduanaImpuestos
+          ? (((cot.agente_fijo * conts) / n) + (cif * cot.agente_tasa_cif))
+          : 0;
+
+        const aduanaDest = puertosMonto + transporteMonto + descargaMonto + agenteMonto;
+
+        const subtotal = cif + adValorem + isv + aduanaDest;
+        const imprevistos = regla.imprevistos ? subtotal * cot.tasa_imprevistos : 0;
+        const costoTotal = subtotal + imprevistos;
+        const denom = 1 - cot.margen_ganancia;
+        const ventaSug = denom > 0 ? costoTotal / denom : costoTotal;
+        const cUnit = it.cantidad > 0 ? costoTotal / it.cantidad : 0;
+        const vUnit = it.cantidad > 0 ? ventaSug / it.cantidad : 0;
+
+        tot.base += f.valor_base;
+        tot.origen += origenPorItem;
+        tot.flete += fletePorItem;
+        tot.cif += cif;
+        tot.adValorem += adValorem;
+        tot.isv += isv;
+        tot.costoTotal += costoTotal;
+        tot.ventaSug += ventaSug;
+
+        const badgeClass = it.presentacion === "PALLET"
+          ? "badge-pallet"
+          : (it.presentacion === "GRANEL" ? "badge-granel" : "badge-cajas");
+
+        const estBadgeClass = it.estibable === "NO" ? "badge-no-estiba" : "badge-estiba";
+
+        const rowObj = {
+          sku: it.sku,
+          descripcion: it.descripcion,
+          presentacion: it.presentacion,
+          estibable: it.estibable,
+          cantidad: it.cantidad,
+          bultos: it.presentacion === "GRANEL" ? "Granel" : it.bultos,
+          peso_kg: Number(f.peso_kg.toFixed(2)),
+          volumen_m3: Number(f.volumen_efectivo_m3.toFixed(4)),
+          base: Number(f.valor_base.toFixed(2)),
+          origen: Number(origenPorItem.toFixed(2)),
+          flete: Number(fletePorItem.toFixed(2)),
+          seguro: Number(seguro.toFixed(2)),
+          cif: Number(cif.toFixed(2)),
+          adValorem: Number(adValorem.toFixed(2)),
+          isv: Number(isv.toFixed(2)),
+          aduanaDest: Number(aduanaDest.toFixed(2)),
+          imprevistos: Number(imprevistos.toFixed(2)),
+          costoTotal: Number(costoTotal.toFixed(2)),
+          cUnit: Number(cUnit.toFixed(2)),
+          ventaSug: Number(ventaSug.toFixed(2)),
+          vUnit: Number(vUnit.toFixed(2))
+        };
+        detalle.push(rowObj);
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${rowObj.sku}</td>
+          <td>${rowObj.descripcion}</td>
+          <td><span class="badge ${badgeClass}">${rowObj.presentacion}</span></td>
+          <td><span class="badge ${estBadgeClass}">${rowObj.estibable === "NO" ? "NO" : "SÍ"}</span></td>
+          <td>${rowObj.cantidad}</td>
+          <td>${rowObj.bultos}</td>
+          <td>${rowObj.peso_kg.toFixed(2)}</td>
+          <td>${rowObj.volumen_m3.toFixed(4)}</td>
+          <td>${formatoMoneda(rowObj.base)}</td>
+          <td>${formatoMoneda(rowObj.origen)}</td>
+          <td>${formatoMoneda(rowObj.flete)}</td>
+          <td>${formatoMoneda(rowObj.seguro)}</td>
+          <td>${formatoMoneda(rowObj.cif)}</td>
+          <td>${formatoMoneda(rowObj.adValorem)}</td>
+          <td>${formatoMoneda(rowObj.isv)}</td>
+          <td>${formatoMoneda(rowObj.aduanaDest)}</td>
+          <td>${formatoMoneda(rowObj.imprevistos)}</td>
+          <td><strong>${formatoMoneda(rowObj.costoTotal)}</strong></td>
+          <td>${formatoMoneda(rowObj.cUnit)}</td>
+          <td><strong>${formatoMoneda(rowObj.ventaSug)}</strong></td>
+          <td>${formatoMoneda(rowObj.vUnit)}</td>
+        `;
+        resBody.appendChild(tr);
+      });
+
+      const pctVol = cot.volumen_util_m3 > 0
+        ? ((est.volEfectivoTotal / (cot.volumen_util_m3 * conts)) * 100).toFixed(1)
+        : "0";
+      const pctPeso = cot.limite_peso_contenedor_kg > 0
+        ? ((est.pesoTotal / (cot.limite_peso_contenedor_kg * conts)) * 100).toFixed(1)
+        : "0";
+
+      const notaEstiba = noEstibablesCount > 0
+        ? ` | Incluye <strong>${noEstibablesCount} ítem(s) NO estibable(s)</strong> (sin estiba: ${est.cVolNormal} cont. [${est.volEstibadoTotal.toFixed(2)} m³] → con restricción NO estibar: ${est.cVol} cont. [${est.volEfectivoTotal.toFixed(2)} m³], altura ${ALTURA_UTIL_CONTENEDOR_M} m × factor ${FACTOR_PENALIZACION_NO_ESTIBA}x).`
+        : "";
+
+      document.getElementById("sugerencia-contenedores").innerHTML = `
+        <strong>Sugerencia de equipo (${cot.tipo_contenedor}):</strong>
+        Se requieren <strong>${est.sugeridos} contenedor(es)</strong>
+        (${est.cVol} por cubicaje efectivo de <strong>${est.volEfectivoTotal.toFixed(2)} m³</strong> y
+        ${est.cPeso} por peso total de <strong>${est.pesoTotal.toFixed(2)} kg</strong>).
+        Factor determinante: <strong>${est.factorLimitante}</strong>.
+        Ocupación con ${conts} contenedor(es): <strong>${pctVol}% volumen</strong> / <strong>${pctPeso}% peso</strong>.
+        Ruta: <strong>${cot.origen} → ${cot.destino} (${cot.distancia_km} km)</strong> | Incoterm: <strong>${inc}</strong>${notaEstiba}
+      `;
+
+      ultimoReporte = {
+        cot,
+        contenedores: conts,
+        sugeridos: est.sugeridos,
+        totales: {
+          base: Number(tot.base.toFixed(2)),
+          origen: Number(tot.origen.toFixed(2)),
+          flete: Number(tot.flete.toFixed(2)),
+          cif: Number(tot.cif.toFixed(2)),
+          adValorem: Number(tot.adValorem.toFixed(2)),
+          isv: Number(tot.isv.toFixed(2)),
+          costoTotal: Number(tot.costoTotal.toFixed(2)),
+          ventaSug: Number(tot.ventaSug.toFixed(2))
+        },
+        detalle
+      };
+
+      document.getElementById("doc-meta-print").innerHTML = `
+        <strong>Documento:</strong> ${cot.id_cotizacion} |
+        <strong>Cliente:</strong> ${cot.cliente_nombre}${cot.cliente_rtn ? " (" + cot.cliente_rtn + ")" : ""} |
+        <strong>Ruta:</strong> ${cot.origen} → ${cot.destino} (${cot.distancia_km} km) |
+        <strong>Equipo:</strong> ${cot.tipo_contenedor} (${conts} cont.) |
+        <strong>Incoterm:</strong> ${cot.incoterm_compra} |
+        <strong>Fecha:</strong> ${new Date().toLocaleDateString()}
+      `;
+
+      document.getElementById("kpis").innerHTML = `
+        <div class="kpi-imp">
+          <div class="k-label">Contenedores usados</div>
+          <div class="k-val">${conts}</div>
+          <div class="k-sub">Sugeridos: ${est.sugeridos} (${pctVol}% vol / ${pctPeso}% peso)</div>
+        </div>
+        <div class="kpi-imp"><div class="k-label">Valor Base (${inc})</div><div class="k-val">${formatoMoneda(tot.base)}</div></div>
+        <div class="kpi-imp"><div class="k-label">Gastos Origen</div><div class="k-val">${formatoMoneda(tot.origen)}</div></div>
+        <div class="kpi-imp"><div class="k-label">Total CIF</div><div class="k-val">${formatoMoneda(tot.cif)}</div></div>
+        <div class="kpi-imp"><div class="k-label">Ad Valorem + ISV</div><div class="k-val">${formatoMoneda(tot.adValorem + tot.isv)}</div></div>
+        <div class="kpi-imp"><div class="k-label">Costo Total</div><div class="k-val">${formatoMoneda(tot.costoTotal)}</div></div>
+        <div class="kpi-imp"><div class="k-label">Venta Sugerida</div><div class="k-val">${formatoMoneda(tot.ventaSug)}</div></div>
+      `;
+    }
+
+    function actualizarCamposMateriaUI() {
+      const materia = document.getElementById("dist_materia").value;
+      const unidadSel = document.getElementById("dist_unidad_select");
+      const capInput = document.getElementById("dist_capacidad_camion");
+      const lblCap = document.getElementById("lbl-dist-cap-camion").firstChild;
+      const lblCant = document.getElementById("lbl-dist-cantidad").firstChild;
+      const lblUnidad = document.getElementById("lbl-dist-unidad");
+
+      const dimFields = ["lbl-dim-unidad", "lbl-dim-largo", "lbl-dim-ancho", "lbl-dim-alto"];
+
+      if (materia === "VOLUMEN") {
+        lblUnidad.style.display = "flex";
+        dimFields.forEach(id => document.getElementById(id).style.display = "none");
+        lblCant.textContent = "Volumen total a distribuir";
+        lblCap.textContent = "Capacidad por camión (m³)";
+        unidadSel.innerHTML = `
+          <option value="galones" ${unidadSel.value === "galones" ? "selected" : ""}>galones (gal US)</option>
+          <option value="litros" ${unidadSel.value === "litros" ? "selected" : ""}>litros (L)</option>
+          <option value="m3" ${unidadSel.value === "m3" ? "selected" : ""}>metros cúbicos (m³)</option>
+        `;
+        if (!["galones", "litros", "m3"].includes(unidadSel.value)) {
+          unidadSel.value = "galones";
+        }
+        if (num(capInput.value) <= 0) capInput.value = 30;
+      } else if (materia === "PESO") {
+        lblUnidad.style.display = "flex";
+        dimFields.forEach(id => document.getElementById(id).style.display = "none");
+        lblCant.textContent = "Peso total a distribuir";
+        lblCap.textContent = "Capacidad por camión (ton)";
+        unidadSel.innerHTML = `
+          <option value="kg" ${unidadSel.value === "kg" ? "selected" : ""}>kilogramos (kg)</option>
+          <option value="lb" ${unidadSel.value === "lb" ? "selected" : ""}>libras (lb)</option>
+          <option value="ton" ${unidadSel.value === "ton" ? "selected" : ""}>toneladas (ton)</option>
+        `;
+        if (!["kg", "lb", "ton"].includes(unidadSel.value)) {
+          unidadSel.value = "kg";
+        }
+        if (num(capInput.value) <= 0) capInput.value = 15;
+      } else {
+        lblUnidad.style.display = "none";
+        dimFields.forEach(id => document.getElementById(id).style.display = "flex");
+        lblCant.textContent = "Cantidad de bultos / unidades";
+        lblCap.textContent = "Capacidad por camión (m³)";
+        if (num(capInput.value) <= 0) capInput.value = 30;
+      }
+    }
+
+    function alCambiarMateriaDist() {
+      actualizarCamposMateriaUI();
+      calcularDistribucion();
+    }
+
+    function agregarRutaDistribucion(r = {}, recalcular = true) {
+      const tbody = document.getElementById("dist-tbody");
+      const tr = document.createElement("tr");
+
+      const destinoInicial = r.destino ?? "San Pedro Sula, Honduras";
+      const ubic = buscarUbicacionPorCiudad(destinoInicial);
+      const deptoSel = ubic.depto || Object.keys(DEPTOS_HONDURAS)[0];
+      const ciudadSel = ubic.ciudad || (DEPTOS_HONDURAS[deptoSel]?.[0] ?? "");
+
+      const deptoOptions = Object.keys(DEPTOS_HONDURAS)
+        .map(d => `<option value="${d}" ${d === deptoSel ? "selected" : ""}>${d}</option>`)
+        .join("");
+
+      tr.innerHTML = `
+        <td>
+          <div class="destino-filter-cell">
+            <select class="row-depto" onchange="alCambiarDeptoFila(this)">${deptoOptions}</select>
+            <select class="row-ciudad" onchange="alCambiarCiudadFila(this)"></select>
+          </div>
+        </td>
+        <td><input data-d="porcentaje" type="number" step="0.01" value="${r.porcentaje ?? 0.10}" oninput="calcularDistribucion()" onchange="calcularDistribucion()" /></td>
+        <td><input data-d="recorridos" type="number" step="any" value="${r.recorridos ?? 100}" oninput="calcularDistribucion()" onchange="calcularDistribucion()" /></td>
+        <td><input data-d="entregas" type="number" step="any" value="${r.entregas ?? 10}" oninput="calcularDistribucion()" onchange="calcularDistribucion()" /></td>
+        <td><input data-d="tiempoDias" type="number" step="any" value="${r.tiempoDias ?? 1}" oninput="calcularDistribucion()" onchange="calcularDistribucion()" /></td>
+        <td><input data-d="costoOpDirecto" type="number" step="any" value="${r.costoOpDirecto ?? 200}" oninput="calcularDistribucion()" onchange="calcularDistribucion()" /></td>
+        <td><input data-d="indAA" type="number" step="any" value="${r.indAA ?? 0.20}" oninput="calcularDistribucion()" onchange="calcularDistribucion()" /></td>
+        <td data-calc="volRuta">-</td>
+        <td data-calc="diasRuta">-</td>
+        <td data-calc="kmRuta">-</td>
+        <td data-calc="indAF">-</td>
+        <td data-calc="indABC">-</td>
+        <td data-calc="costoDistRuta">-</td>
+        <td data-calc="costoUnitDestino">-</td>
+        <td class="no-print">
+          <div class="action-cell-group">
+            <button class="btn btn-dist btn-sm" type="button" onclick="abrirSelectorMapa('destino', this)">Mapa</button>
+            <button class="btn btn-map btn-sm" type="button" onclick="abrirMapsRuta(this)">Maps</button>
+            <button class="btn btn-danger" type="button" onclick="this.closest('tr').remove(); calcularDistribucion();">X</button>
+          </div>
+        </td>
+      `;
+      tbody.appendChild(tr);
+      llenarOpcionesCiudadFila(tr.querySelector("select.row-ciudad"), deptoSel, ciudadSel);
+      if (recalcular) calcularDistribucion();
+    }
+
+    function calcularDistribucion() {
+      const origen = obtenerOrigenActual().trim();
+      const materia = document.getElementById("dist_materia").value;
+      const estibable = document.getElementById("dist_estibable").value;
+      const alturaFurgon = Math.max(0.1, num(document.getElementById("dist_altura_furgon").value, 2.20));
+      const cantidadIngresada = num(document.getElementById("dist_volumen_total").value, 0);
+      const unidadSeleccionada = document.getElementById("dist_unidad_select").value;
+      const capCamion = Math.max(0.0001, num(document.getElementById("dist_capacidad_camion").value, 1));
+      const equiposBase = Math.max(1, num(document.getElementById("dist_equipos").value, 1));
+      const diasHabiles = Math.max(1, num(document.getElementById("dist_dias_habiles").value, 20));
+      const actApoyo = num(document.getElementById("dist_act_apoyo_mensual").value, 0);
+      const costoBaseFijo = num(document.getElementById("dist_costo_base_fijo").value, 0);
+      const tipoCambio = Math.max(0.0001, num(document.getElementById("dist_tipo_cambio").value, 1));
+
+      let cargaConvertida = 0;
+      let cargaBaseSinNoEstiba = 0;
+      let unidadConvertidaLabel = "";
+      let unidadMostrada = unidadSeleccionada;
+      let resumenConversion = "";
+
+      if (materia === "VOLUMEN") {
+        if (unidadSeleccionada === "galones") {
+          cargaBaseSinNoEstiba = cantidadIngresada * 0.003785411784;
+        } else if (unidadSeleccionada === "litros") {
+          cargaBaseSinNoEstiba = cantidadIngresada * 0.001;
+        } else {
+          cargaBaseSinNoEstiba = cantidadIngresada;
+        }
+        cargaConvertida = estibable === "NO"
+          ? cargaBaseSinNoEstiba * FACTOR_PENALIZACION_NO_ESTIBA
+          : cargaBaseSinNoEstiba;
+        unidadConvertidaLabel = "m³";
+        const detalleEst = estibable === "NO"
+          ? ` (× ${FACTOR_PENALIZACION_NO_ESTIBA} por NO estibar = <strong>${cargaConvertida.toLocaleString("en-US", { maximumFractionDigits: 2 })} m³</strong>)`
+          : "";
+        resumenConversion = `<strong>Conversión de Volumen:</strong> ${cantidadIngresada.toLocaleString("en-US")} ${unidadSeleccionada} = <strong>${cargaBaseSinNoEstiba.toLocaleString("en-US", { maximumFractionDigits: 2 })} m³</strong>${detalleEst} ÷ ${capCamion} m³/camión.`;
+      } else if (materia === "PESO") {
+        if (unidadSeleccionada === "kg") {
+          cargaBaseSinNoEstiba = cantidadIngresada / 1000;
+        } else if (unidadSeleccionada === "lb") {
+          cargaBaseSinNoEstiba = cantidadIngresada * 0.00045359237;
+        } else {
+          cargaBaseSinNoEstiba = cantidadIngresada;
+        }
+        cargaConvertida = estibable === "NO"
+          ? cargaBaseSinNoEstiba * FACTOR_PENALIZACION_NO_ESTIBA
+          : cargaBaseSinNoEstiba;
+        unidadConvertidaLabel = "ton";
+        const detalleEstPeso = estibable === "NO"
+          ? ` (× ${FACTOR_PENALIZACION_NO_ESTIBA} por NO estibar = <strong>${cargaConvertida.toLocaleString("en-US", { maximumFractionDigits: 2 })} ton</strong>)`
+          : "";
+        resumenConversion = `<strong>Conversión de Peso:</strong> ${cantidadIngresada.toLocaleString("en-US")} ${unidadSeleccionada} = <strong>${cargaBaseSinNoEstiba.toLocaleString("en-US", { maximumFractionDigits: 2 })} ton</strong>${detalleEstPeso} ÷ ${capCamion} ton/camión.`;
+      } else {
+        const dimUnidad = document.getElementById("dist_dim_unidad").value;
+        const factorDim = dimUnidad === "mm" ? 0.001 : (dimUnidad === "cm" ? 0.01 : 1);
+        const largoM = num(document.getElementById("dist_largo").value, 0) * factorDim;
+        const anchoM = num(document.getElementById("dist_ancho").value, 0) * factorDim;
+        const altoM = num(document.getElementById("dist_alto").value, 0) * factorDim;
+
+        const volUnitarioNormalM3 = largoM * anchoM * altoM;
+        cargaBaseSinNoEstiba = cantidadIngresada * volUnitarioNormalM3;
+
+        const altoEfectivoM = estibable === "NO" ? Math.max(altoM, alturaFurgon) : altoM;
+        const volUnitarioEfectivoM3 = largoM * anchoM * altoEfectivoM * (estibable === "NO" ? FACTOR_PENALIZACION_NO_ESTIBA : 1);
+        cargaConvertida = cantidadIngresada * volUnitarioEfectivoM3;
+        unidadConvertidaLabel = "m³";
+        unidadMostrada = "bultos";
+        const textoEstiba = estibable === "NO"
+          ? `NO estibable (altura efectiva = ${altoEfectivoM.toFixed(2)} m × ${FACTOR_PENALIZACION_NO_ESTIBA})`
+          : `Estibable (altura real = ${altoM.toFixed(2)} m)`;
+        resumenConversion = `<strong>Conversión de Dimensiones (${textoEstiba}):</strong> ${cantidadIngresada.toLocaleString("en-US")} bultos = <strong>${cargaConvertida.toLocaleString("en-US", { maximumFractionDigits: 2 })} m³</strong> ÷ ${capCamion} m³/camión.`;
+      }
+
+      const camionesSinNoEstiba = cargaBaseSinNoEstiba > 0 ? Math.ceil(cargaBaseSinNoEstiba / capCamion) : 0;
+      const camionesRequeridos = cargaConvertida > 0 ? Math.ceil(cargaConvertida / capCamion) : 0;
+      const equiposActivos = Math.max(1, camionesRequeridos || equiposBase);
+      const factorEscala = equiposBase > 0 ? (camionesRequeridos / equiposBase) : 1;
+
+      const notaCamionesEstiba = estibable === "NO"
+        ? ` (sin no-estibar: <strong>${camionesSinNoEstiba}</strong> → con NO estibar: <strong>${camionesRequeridos}</strong>)`
+        : ` (con estiba normal: <strong>${camionesSinNoEstiba}</strong>)`;
+
+      document.getElementById("dist-conversion-info").innerHTML = `
+        <strong>Origen:</strong> ${origen || "(sin definir)"} | ${resumenConversion} | Permite apilar: <strong>${estibable === "NO" ? "NO" : "SÍ"}</strong> | Camiones requeridos: <strong>${camionesRequeridos}</strong>${notaCamionesEstiba}.
+      `;
+
+      document.getElementById("dist-thead").innerHTML = `
+        <tr>
+          <th>Destino (Depto / Ciudad)</th>
+          <th>% Carga</th>
+          <th>Recorridos (km)</th>
+          <th>Entregas / Viajes</th>
+          <th>Tiempo (días)</th>
+          <th>Costo Op. Directo ($)</th>
+          <th>Ind. AA</th>
+          <th>Carga / ${unidadMostrada}</th>
+          <th>Días Total</th>
+          <th>Km Total</th>
+          <th>Ind. AF Dist</th>
+          <th>Ind. ABC</th>
+          <th>Costo Dist. ($)</th>
+          <th>Costo / ${unidadMostrada} ($)</th>
+          <th class="no-print">Mapa / Maps / Acción</th>
+        </tr>
+      `;
+
+      const rows = Array.from(document.querySelectorAll("#dist-tbody tr"));
+      const parsed = rows.map(tr => {
+        const g = f => tr.querySelector(`[data-d="${f}"]`).value;
+        const destino = tr.querySelector("select.row-ciudad").value;
+        const porcentaje = num(g("porcentaje"));
+        const recorridos = num(g("recorridos"));
+        const entregasBase = num(g("entregas"));
+        const tiempoDias = num(g("tiempoDias"));
+        const costoOpDirectoBase = num(g("costoOpDirecto"));
+        const indAABase = num(g("indAA"));
+
+        const volRuta = cantidadIngresada * porcentaje;
+        const entregasAjustadas = entregasBase * (factorEscala > 0 ? factorEscala : 0);
+        const costoOpDirectoAjustado = costoOpDirectoBase * (factorEscala > 0 ? factorEscala : 0);
+        const diasRuta = entregasAjustadas * tiempoDias;
+        const kmRuta = entregasAjustadas * recorridos;
+
+        const indAF = recorridos > 0 ? costoOpDirectoAjustado / recorridos : 0;
+        const indAA = indAABase * (factorEscala > 0 ? Math.sqrt(factorEscala) : 0);
+        const indABC = indAF + indAA;
+        const costoDistRuta = indABC * recorridos;
+
+        return {
+          tr, destino, porcentaje, recorridos, entregas: entregasAjustadas,
+          tiempoDias, costoOpDirecto: costoOpDirectoAjustado, indAA,
+          volRuta, diasRuta, kmRuta, indAF, indABC, costoDistRuta
+        };
+      });
+
+      const totalDias = parsed.reduce((s, x) => s + x.diasRuta, 0);
+      const totalKm = parsed.reduce((s, x) => s + x.kmRuta, 0);
+      const totalCostoDist = parsed.reduce((s, x) => s + x.costoDistRuta, 0);
+      const kmPorCamion = equiposActivos > 0 ? totalKm / equiposActivos : 0;
+      const camionesPorDias = totalDias / diasHabiles;
+
+      const detalleDist = parsed.map(x => {
+        const costoVariablePorUnidad = x.volRuta > 0 ? x.costoDistRuta / x.volRuta : 0;
+        const costoUnitDestino = costoBaseFijo + costoVariablePorUnidad;
+
+        x.tr.querySelector('[data-calc="volRuta"]').textContent = x.volRuta.toLocaleString("en-US", { maximumFractionDigits: 1 });
+        x.tr.querySelector('[data-calc="diasRuta"]').textContent = x.diasRuta.toLocaleString("en-US", { maximumFractionDigits: 1 });
+        x.tr.querySelector('[data-calc="kmRuta"]').textContent = x.kmRuta.toLocaleString("en-US", { maximumFractionDigits: 1 });
+        x.tr.querySelector('[data-calc="indAF"]').textContent = x.indAF.toFixed(4);
+        x.tr.querySelector('[data-calc="indABC"]').textContent = x.indABC.toFixed(4);
+        x.tr.querySelector('[data-calc="costoDistRuta"]').innerHTML = `<strong>${formatoMoneda(x.costoDistRuta)}</strong>`;
+        x.tr.querySelector('[data-calc="costoUnitDestino"]').innerHTML = `<strong>${formatoMoneda(costoUnitDestino)}</strong>`;
+
+        return {
+          destino: x.destino,
+          porcentaje: x.porcentaje,
+          recorridos: x.recorridos,
+          entregas: Number(x.entregas.toFixed(2)),
+          tiempoDias: x.tiempoDias,
+          volRuta: Number(x.volRuta.toFixed(2)),
+          diasRuta: Number(x.diasRuta.toFixed(2)),
+          kmRuta: Number(x.kmRuta.toFixed(2)),
+          indAF: Number(x.indAF.toFixed(4)),
+          indAA: Number(x.indAA.toFixed(4)),
+          indABC: Number(x.indABC.toFixed(4)),
+          costoDistRuta: Number(x.costoDistRuta.toFixed(2)),
+          costoUnitDestino: Number(costoUnitDestino.toFixed(2))
+        };
+      });
+
+      document.getElementById("dist-kpis").innerHTML = `
+        <div class="kpi-dist">
+          <div class="k-label">Camiones Requeridos</div>
+          <div class="k-val">${camionesRequeridos} camión(es)</div>
+          <div class="k-sub">Estiba SÍ: ${camionesSinNoEstiba} | Días hábiles (${diasHabiles} d): ${camionesPorDias.toFixed(2)} eq.</div>
+        </div>
+        <div class="kpi-dist">
+          <div class="k-label">Carga Convertida</div>
+          <div class="k-val">${cargaConvertida.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${unidadConvertidaLabel}</div>
+          <div class="k-sub">Base: ${cantidadIngresada.toLocaleString("en-US")} ${unidadMostrada}</div>
+        </div>
+        <div class="kpi-dist">
+          <div class="k-label">Kilómetros Totales</div>
+          <div class="k-val">${totalKm.toLocaleString("en-US", { maximumFractionDigits: 1 })} km</div>
+          <div class="k-sub">${kmPorCamion.toLocaleString("en-US", { maximumFractionDigits: 1 })} km / camión</div>
+        </div>
+        <div class="kpi-dist">
+          <div class="k-label">Días Totales Operación</div>
+          <div class="k-val">${totalDias.toLocaleString("en-US", { maximumFractionDigits: 1 })} días</div>
+          <div class="k-sub">Factor equipos: ${factorEscala.toFixed(2)}x</div>
+        </div>
+        <div class="kpi-dist">
+          <div class="k-label">Costo Total Distribución</div>
+          <div class="k-val">${formatoMoneda(totalCostoDist)}</div>
+          <div class="k-sub">Apoyo: ${formatoMoneda(actApoyo)} | T.C.: ${tipoCambio}</div>
+        </div>
+      `;
+
+      ultimaDistribucion = {
+        origen,
+        materia,
+        estibable,
+        unidad: unidadMostrada,
+        camionesRequeridos,
+        cargaConvertida: Number(cargaConvertida.toFixed(2)),
+        unidadConvertidaLabel,
+        totalKm: Number(totalKm.toFixed(2)),
+        totalDias: Number(totalDias.toFixed(2)),
+        totalCostoDist: Number(totalCostoDist.toFixed(2)),
+        detalle: detalleDist
+      };
+    }
+
+    function descargarArchivo(contenido, nombreArchivo, tipoMime) {
+      const blob = new Blob([contenido], { type: tipoMime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nombreArchivo;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportarExcel() {
+      calcular();
+      calcularDistribucion();
+      const r = ultimoReporte;
+      const d = ultimaDistribucion;
+
+      const filasHtml = r.detalle.map(row => `
+        <tr>
+          <td>${row.sku}</td><td>${row.descripcion}</td><td>${row.presentacion}</td><td>${row.estibable}</td><td>${row.cantidad}</td><td>${row.bultos}</td>
+          <td>${row.peso_kg}</td><td>${row.volumen_m3}</td><td>${formatoMoneda(row.base)}</td><td>${formatoMoneda(row.origen)}</td>
+          <td>${formatoMoneda(row.flete)}</td><td>${formatoMoneda(row.seguro)}</td><td>${formatoMoneda(row.cif)}</td>
+          <td>${formatoMoneda(row.adValorem)}</td><td>${formatoMoneda(row.isv)}</td><td>${formatoMoneda(row.aduanaDest)}</td>
+          <td>${formatoMoneda(row.imprevistos)}</td><td>${formatoMoneda(row.costoTotal)}</td><td>${formatoMoneda(row.cUnit)}</td>
+          <td>${formatoMoneda(row.ventaSug)}</td><td>${formatoMoneda(row.vUnit)}</td>
+        </tr>
+      `).join("");
+
+      const filasDistHtml = d.detalle.map(row => `
+        <tr>
+          <td>${row.destino}</td><td>${row.porcentaje}</td><td>${row.recorridos}</td><td>${row.entregas}</td><td>${row.tiempoDias}</td>
+          <td>${row.volRuta}</td><td>${row.diasRuta}</td><td>${row.kmRuta}</td><td>${row.indAF}</td><td>${row.indAA}</td>
+          <td>${row.indABC}</td><td>${formatoMoneda(row.costoDistRuta)}</td><td>${formatoMoneda(row.costoUnitDestino)}</td>
+        </tr>
+      `).join("");
+
+      const xlsHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:x="urn:schemas-microsoft-com:office:excel"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8" /></head>
+        <body>
+          <h3>Importación: ${r.cot.id_cotizacion} (${r.cot.cliente_nombre}) | Ruta: ${r.cot.origen} → ${r.cot.destino} (${r.cot.distancia_km} km)</h3>
+          <table border="1">
+            <thead>
+              <tr>
+                <th>SKU</th><th>Descripción</th><th>Presentación</th><th>Permite apilar</th><th>Cantidad</th><th>Bultos</th>
+                <th>Peso (kg)</th><th>Vol. (m³)</th><th>Base ($)</th><th>Gastos Origen ($)</th><th>Flete ($)</th><th>Seguro ($)</th><th>CIF ($)</th>
+                <th>Ad valorem ($)</th><th>ISV ($)</th><th>Aduana/Dest. ($)</th><th>Imprevistos ($)</th>
+                <th>Costo total ($)</th><th>Costo unit. ($)</th><th>Venta sug. ($)</th><th>P. unit. sug. ($)</th>
+              </tr>
+            </thead>
+            <tbody>${filasHtml}</tbody>
+          </table>
+          <br/>
+          <h3>Costos de Distribución (Origen: ${d.origen} | ${d.materia}: ${d.cargaConvertida} ${d.unidadConvertidaLabel}, Permite apilar: ${d.estibable}, ${d.camionesRequeridos} camiones)</h3>
+          <table border="1">
+            <thead>
+              <tr>
+                <th>Destino</th><th>% Carga</th><th>Recorridos (km)</th><th>Entregas</th><th>Tiempo (días)</th>
+                <th>Carga / ${d.unidad}</th><th>Días Total</th><th>Km Total</th><th>Ind. AF</th><th>Ind. AA</th>
+                <th>Ind. ABC</th><th>Costo Dist. ($)</th><th>Costo Unit. ($)</th>
+              </tr>
+            </thead>
+            <tbody>${filasDistHtml}</tbody>
+          </table>
+        </body>
+        </html>
+      `;
+
+      descargarArchivo(
+        "\ufeff" + xlsHtml,
+        `${r.cot.id_cotizacion}_Logistica.xls`,
+        "application/vnd.ms-excel;charset=utf-8;"
+      );
+    }
+
+    function exportarCSV() {
+      calcular();
+      calcularDistribucion();
+      const r = ultimoReporte;
+      const d = ultimaDistribucion;
+
+      const impHeaders = [
+        "SKU","Descripcion","Presentacion","Permite_apilar","Cantidad","Bultos","Peso_kg","Volumen_m3","Base",
+        "Gastos_Origen","Flete","Seguro","CIF","Ad_Valorem","ISV","Aduana_Destino","Imprevistos","Costo_Total",
+        "Costo_Unitario","Venta_Sugerida","Precio_Unitario_Sugerido"
+      ];
+      const impLines = [
+        `--- IMPORTACION (${r.cot.origen} -> ${r.cot.destino} | ${r.cot.distancia_km} km) ---`,
+        impHeaders.join(";"),
+        ...r.detalle.map(row => [
+          row.sku, `"${row.descripcion.replace(/"/g, '""')}"`, row.presentacion, row.estibable, row.cantidad, row.bultos,
+          row.peso_kg, row.volumen_m3, formatoMoneda(row.base), formatoMoneda(row.origen), formatoMoneda(row.flete),
+          formatoMoneda(row.seguro), formatoMoneda(row.cif), formatoMoneda(row.adValorem), formatoMoneda(row.isv),
+          formatoMoneda(row.aduanaDest), formatoMoneda(row.imprevistos), formatoMoneda(row.costoTotal),
+          formatoMoneda(row.cUnit), formatoMoneda(row.ventaSug), formatoMoneda(row.vUnit)
+        ].join(";"))
+      ];
+
+      const distHeaders = [
+        "Destino","Porcentaje","Recorridos_km","Entregas","Tiempo_dias","Carga_Ruta","Dias_Total",
+        "Km_Total","Ind_AF","Ind_AA","Ind_ABC","Costo_Distribucion","Costo_Unitario_Destino"
+      ];
+      const distLines = [
+        "",
+        `--- DISTRIBUCION (Origen: ${d.origen} | ${d.materia}: ${d.cargaConvertida} ${d.unidadConvertidaLabel} | Permite apilar: ${d.estibable} | Camiones: ${d.camionesRequeridos}) ---`,
+        distHeaders.join(";"),
+        ...d.detalle.map(row => [
+          `"${row.destino.replace(/"/g, '""')}"`, row.porcentaje, row.recorridos, row.entregas, row.tiempoDias,
+          row.volRuta, row.diasRuta, row.kmRuta, row.indAF, row.indAA, row.indABC,
+          formatoMoneda(row.costoDistRuta), formatoMoneda(row.costoUnitDestino)
+        ].join(";"))
+      ];
+
+      descargarArchivo(
+        "\ufeff" + [...impLines, ...distLines].join("\n"),
+        `${r.cot.id_cotizacion}_Logistica.csv`,
+        "text/csv;charset=utf-8;"
+      );
+    }
+
+    agregarItem({
+      presentacion: "CAJAS",
+      estibable: "SI",
+      sku: "PROD-1",
+      descripcion: "Producto en cajas",
+      cantidad: 500,
+      unidades_por_bulto: 10,
+      precio_unitario: 12,
+      peso_unitario_kg: 1.5,
+      largo_mm: 400,
+      ancho_mm: 300,
+      alto_mm: 250
+    });
+
+    poblarSelectDeptos();
+    RUTAS_INICIALES.forEach(r => agregarRutaDistribucion(r, false));
+    actualizarCamposMateriaUI();
+    calcularDistribucion();
+    cambiarPantalla("importacion");
+  </script>
+</body>
+</html>
